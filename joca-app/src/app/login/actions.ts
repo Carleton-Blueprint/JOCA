@@ -72,6 +72,10 @@ export async function signInAsDemoMember(): Promise<void> {
     endedAt: null,
   };
   await prisma.$transaction([
+    // A visitor may have signed up as demo@example.com first; drop their credential so sign-in reads ours.
+    prisma.account.deleteMany({
+      where: { userId: user.id, id: { not: DEMO_ACCOUNT_ID } },
+    }),
     prisma.account.upsert({
       where: { id: DEMO_ACCOUNT_ID },
       create: { id: DEMO_ACCOUNT_ID, ...credential },
