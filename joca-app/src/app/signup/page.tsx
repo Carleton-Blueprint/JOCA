@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Loading from "../loading";
+import { isDemoMode } from "@/lib/demo";
 
 async function SignupGate() {
   const session = await auth.api.getSession({
@@ -12,7 +13,7 @@ async function SignupGate() {
 
   if (session?.user) redirect("/");
 
-  return <SignupForm />;
+  return <SignupForm demoMode={isDemoMode()} />;
 }
 
 export default function SignupPage() {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useIsMounted } from "@/lib/use-is-mounted";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { sendVerificationEmail, useSession } from "@/lib/auth-client";
@@ -29,10 +30,8 @@ export const EmailVerification = ({
 }) => {
   const [cooldown, setCooldown] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useIsMounted();
   const { data: session } = useSession();
-
-  useEffect(() => setIsMounted(true), []);
 
   useEffect(() => {
     setCooldown(getSecondsRemaining());

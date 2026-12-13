@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -39,6 +40,7 @@ import {
   adminConfirmEtransferAction,
   adminRejectApplicationAction,
 } from "./actions";
+import { notifyMembershipChanged } from "@/lib/membership-events";
 import { adminDeleteUserAction } from "@/app/admin/members/actions";
 
 type ConfirmAction = "approve" | "reject" | "delete";
@@ -70,8 +72,6 @@ export function ApplicationCard({
   );
   const [status, setStatus] = useState(applicant.membershipStatus);
   const [paid, setPaid] = useState(applicant.hasActiveSubscription);
-  const [deleted, setDeleted] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction>("approve");
@@ -89,40 +89,21 @@ export function ApplicationCard({
 
   const runAction = (
     action: () => Promise<{ ok: boolean; message: string }>,
-    onOk: () => void,
+    onOk?: () => void,
   ) => {
     setError(null);
-    setMessage(null);
     startTransition(async () => {
       const result = await action();
       if (result.ok) {
-        onOk();
-        setMessage(result.message);
+        onOk?.();
+        // A toast, because revalidation can remove this card along with anything inside it.
+        toast.success(result.message);
+        notifyMembershipChanged();
       } else {
         setError(result.message);
       }
     });
   };
-
-  if (deleted) {
-    return (
-      <Card className="opacity-70">
-        <CardHeader>
-          <CardTitle className="text-lg">
-            {applicant.firstName} {applicant.lastName}
-          </CardTitle>
-          <CardDescription>Account deleted</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {message && (
-            <p className="text-sm text-green-700 dark:text-green-400">
-              {message}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    );
-  }
 
   return (
     <Card>
@@ -189,11 +170,8 @@ export function ApplicationCard({
         {error && (
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
         )}
-        {message && (
-          <p className="text-sm text-green-700 dark:text-green-400">{message}</p>
-        )}
       </CardContent>
-      <CardFooter className="flex flex-col gap-2 sm:flex-row">
+      <CardFooter className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {pendingReview && (
           <>
             <Button
@@ -237,7 +215,7 @@ export function ApplicationCard({
         {paid && (
           <p className="text-sm text-muted-foreground">Membership is active.</p>
         )}
-        {status === MEMBERSHIP_STATUS.REJECTED && !message && (
+        {status === MEMBERSHIP_STATUS.REJECTED && (
           <p className="text-sm text-muted-foreground">Application rejected.</p>
         )}
         <Button
@@ -307,10 +285,7 @@ export function ApplicationCard({
                 } else {
                   const fd = new FormData();
                   fd.set("userId", applicant.id);
-                  runAction(
-                    () => adminDeleteUserAction(fd),
-                    () => setDeleted(true),
-                  );
+                  runAction(() => adminDeleteUserAction(fd));
                 }
                 setConfirmOpen(false);
               }}

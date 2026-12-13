@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -21,8 +22,18 @@ import { BorderBeam } from "@/components/ui/border-beam";
 import type { Event } from "@/lib/types";
 import { cn, formatTime } from "@/lib/utils";
 
-export const EventCard = ({ event }: { event: Event }) => {
+export const EventCard = ({
+  event,
+  isSaved,
+  onToggleSaved,
+}: {
+  event: Event;
+  isSaved: boolean;
+  onToggleSaved: () => void;
+}) => {
   const [open, setOpen] = React.useState(false);
+  // next/image rejects remote hosts that are not in next.config, so only optimize files in /public.
+  const isLocalImage = event.imageUrl?.startsWith("/");
 
   const handleViewDetails = () => {
     setOpen(true);
@@ -33,15 +44,18 @@ export const EventCard = ({ event }: { event: Event }) => {
       <Card
         className={cn(
           "flex flex-col relative overflow-hidden",
-          event.image?.url && "pt-0",
+          event.imageUrl && "pt-0",
         )}
       >
-        {event.image?.url ? (
+        {event.imageUrl ? (
           <div className="relative aspect-[16/9] w-full overflow-hidden">
-            <img
-              src={event.image.url}
-              alt={event.image.alternativeText || event.title}
-              className="size-full object-cover"
+            <Image
+              src={event.imageUrl}
+              alt={event.title}
+              fill
+              sizes="(max-width: 768px) 100vw, 33vw"
+              unoptimized={!isLocalImage}
+              className="object-cover"
             />
           </div>
         ) : null}
@@ -86,11 +100,13 @@ export const EventCard = ({ event }: { event: Event }) => {
               <Button
                 className="hover:cursor-pointer"
                 size="sm"
-                onClick={() => {}}
+                onClick={onToggleSaved}
                 variant="outline"
               >
-                <Bookmark className="h-4 w-4" />
-                Save
+                <Bookmark
+                  className={cn("h-4 w-4", isSaved && "fill-current")}
+                />
+                {isSaved ? "Saved" : "Save"}
               </Button>
             </div>
           </div>
@@ -115,11 +131,15 @@ export const EventCard = ({ event }: { event: Event }) => {
           </DialogHeader>
 
           <div className="space-y-4">
-            {event.image?.url ? (
-              <img
-                src={event.image.url}
-                alt={event.image.alternativeText || event.title}
-                className="w-full rounded-md object-cover"
+            {event.imageUrl ? (
+              <Image
+                src={event.imageUrl}
+                alt={event.title}
+                width={1200}
+                height={675}
+                sizes="(max-width: 640px) 100vw, 512px"
+                unoptimized={!isLocalImage}
+                className="h-auto w-full rounded-md object-cover"
               />
             ) : null}
             <p>{event.description}</p>

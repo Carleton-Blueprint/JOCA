@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { EventCards } from "./EventCards";
-import { getEvents } from "@/lib/strapi";
+import { getEvents } from "@/lib/content";
 import { EventsListFallback } from "./EventsListFallback";
 
 async function EventsList() {

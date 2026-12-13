@@ -9,7 +9,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useSessionReady } from "@/lib/auth-client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useIsMounted } from "@/lib/use-is-mounted";
 import { toast } from "sonner";
 import Loading from "../loading";
 import { NotLoggedIn } from "@/components/NotLoggedIn";
@@ -32,9 +33,7 @@ export const StartPaymentPage = ({
 }) => {
   const { data: session, isPending } = useSessionReady();
   const [isLoading, setIsLoading] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => setIsMounted(true), []);
+  const isMounted = useIsMounted();
 
   const handlePayment = async () => {
     setIsLoading(true);

@@ -40,7 +40,7 @@ async function PaymentCancelContent() {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            No charges were made. You can try again whenever you're ready.
+            No charges were made. You can try again whenever you&apos;re ready.
           </p>
           <div className="flex gap-4">
             <Button asChild>

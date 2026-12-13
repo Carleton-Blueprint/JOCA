@@ -6,28 +6,35 @@ import { Button } from "@/components/ui/button";
 import { EventCard } from "./EventCard";
 import type { Event } from "@/lib/types";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { useSavedEvents } from "./useSavedEvents";
 
-const categories = ["All", "Culture", "Community", "Education"] as const;
-type CategoryFilter = (typeof categories)[number];
+const filters = ["All", "Culture", "Community", "Education", "Saved"] as const;
+type Filter = (typeof filters)[number];
 
 export const EventCards = ({ events }: { events: Event[] }) => {
   const [query, setQuery] = React.useState("");
-  const [activeCategory, setActiveCategory] =
-    React.useState<CategoryFilter>("All");
+  const [activeFilter, setActiveFilter] = React.useState<Filter>("All");
+  const { savedIds, toggleSaved } = useSavedEvents();
 
   const filteredEvents = React.useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     return events.filter((event) => {
-      const matchesCategory =
-        activeCategory === "All" || event.category === activeCategory;
+      const matchesFilter =
+        activeFilter === "All" ||
+        (activeFilter === "Saved"
+          ? savedIds.has(event.id)
+          : event.category === activeFilter);
       const matchesQuery =
         normalizedQuery.length === 0 ||
         event.title?.toLowerCase().includes(normalizedQuery) ||
         event.location?.toLowerCase().includes(normalizedQuery) ||
         event.description?.toLowerCase().includes(normalizedQuery);
-      return matchesCategory && matchesQuery;
+      return matchesFilter && matchesQuery;
     });
-  }, [query, activeCategory, events]);
+  }, [query, activeFilter, savedIds, events]);
+
+  const nothingSaved =
+    activeFilter === "Saved" && !events.some((event) => savedIds.has(event.id));
 
   return (
     <>
@@ -41,14 +48,14 @@ export const EventCards = ({ events }: { events: Event[] }) => {
             aria-label="Search events"
           />
           <div className="flex gap-2 flex-wrap justify-center items-center">
-            {categories.map((cat) => (
+            {filters.map((filter) => (
               <Button
-                key={cat}
-                variant={activeCategory === cat ? "default" : "outline"}
-                onClick={() => setActiveCategory(cat)}
-                aria-pressed={activeCategory === cat}
+                key={filter}
+                variant={activeFilter === filter ? "default" : "outline"}
+                onClick={() => setActiveFilter(filter)}
+                aria-pressed={activeFilter === filter}
               >
-                {cat}
+                {filter}
               </Button>
             ))}
           </div>
@@ -61,12 +68,21 @@ export const EventCards = ({ events }: { events: Event[] }) => {
       >
         {filteredEvents.length === 0 ? (
           <EmptyState
-            title="No events found"
-            description="Try adjusting your search or browse by category"
+            title={nothingSaved ? "No saved events" : "No events found"}
+            description={
+              nothingSaved
+                ? "Choose Save on an event to keep it here"
+                : "Try adjusting your search or browse by category"
+            }
           />
         ) : (
           filteredEvents.map((event: Event) => (
-            <EventCard event={event} key={event.documentId} />
+            <EventCard
+              event={event}
+              key={event.id}
+              isSaved={savedIds.has(event.id)}
+              onToggleSaved={() => toggleSaved(event.id)}
+            />
           ))
         )}
       </section>

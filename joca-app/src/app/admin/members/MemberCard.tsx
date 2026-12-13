@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -25,6 +26,7 @@ import {
   getMembershipStatusLabel,
 } from "@/lib/membership-plans";
 import { adminDeleteUserAction } from "./actions";
+import { notifyMembershipChanged } from "@/lib/membership-events";
 
 export type MemberCardData = {
   id: string;
@@ -47,30 +49,10 @@ export function MemberCard({
   member: MemberCardData;
   isSelf: boolean;
 }) {
-  const [deleted, setDeleted] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const memberName = `${member.firstName} ${member.lastName}`;
-
-  if (deleted) {
-    return (
-      <Card className="opacity-70">
-        <CardHeader>
-          <CardTitle className="text-lg">{memberName}</CardTitle>
-          <CardDescription>Account deleted</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {message && (
-            <p className="text-sm text-green-700 dark:text-green-400">
-              {message}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    );
-  }
 
   const canDelete = !isSelf && !member.isStaffAdmin;
 
@@ -115,9 +97,6 @@ export function MemberCard({
         {error && (
           <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
         )}
-        {message && (
-          <p className="text-sm text-green-700 dark:text-green-400">{message}</p>
-        )}
         {isSelf && (
           <p className="text-sm text-muted-foreground">
             This is your account. Use Account settings to delete it.
@@ -161,12 +140,12 @@ export function MemberCard({
                 const fd = new FormData();
                 fd.set("userId", member.id);
                 setError(null);
-                setMessage(null);
                 startTransition(async () => {
                   const result = await adminDeleteUserAction(fd);
                   if (result.ok) {
-                    setDeleted(true);
-                    setMessage(result.message);
+                    // A toast, because revalidation removes this card along with anything inside it.
+                    toast.success(result.message);
+                    notifyMembershipChanged();
                   } else {
                     setError(result.message);
                   }

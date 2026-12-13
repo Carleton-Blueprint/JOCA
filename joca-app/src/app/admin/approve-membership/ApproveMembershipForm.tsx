@@ -38,6 +38,7 @@ import {
   approveMembershipAction,
   rejectMembershipAction,
 } from "./actions";
+import { notifyMembershipChanged } from "@/lib/membership-events";
 
 type ConfirmAction = "approve" | "reject";
 
@@ -277,6 +278,7 @@ export function ApproveMembershipForm({
                     if (result.ok) {
                       setStatus(MEMBERSHIP_STATUS.APPROVED);
                       setMessage(result.message);
+                      notifyMembershipChanged();
                     } else {
                       setError(result.message);
                     }
@@ -289,6 +291,7 @@ export function ApproveMembershipForm({
                     if (result.ok) {
                       setStatus(MEMBERSHIP_STATUS.REJECTED);
                       setMessage(result.message);
+                      notifyMembershipChanged();
                     } else {
                       setError(result.message);
                     }

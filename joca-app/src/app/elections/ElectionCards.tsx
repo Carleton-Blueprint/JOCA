@@ -79,8 +79,8 @@ export const ElectionCards = ({
           filteredElections.map((election) => (
             <ElectionCard
               election={election}
-              key={election.documentId}
-              initialHasVoted={votedSet.has(election.documentId)}
+              key={election.id}
+              initialHasVoted={votedSet.has(election.id)}
             />
           ))
         )}

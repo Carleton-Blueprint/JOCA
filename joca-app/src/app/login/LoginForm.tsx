@@ -13,7 +13,8 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signIn } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useIsMounted } from "@/lib/use-is-mounted";
 import { Loader } from "@/components/ui/loader";
 import { useSessionReady } from "@/lib/auth-client";
 
@@ -29,6 +30,8 @@ import Link from "next/link";
 import { toast } from "sonner";
 import Loading from "../loading";
 import { AlreadyLoggedIn } from "@/components/AlreadyLoggedIn";
+import { DemoLoginButton } from "./DemoLoginButton";
+import { DemoFormNotice } from "@/components/DemoFormNotice";
 
 //handleSubmit validates the form using this schema
 const loginSchema = z.object({
@@ -39,16 +42,18 @@ const loginSchema = z.object({
 // Infers types based on schema so no external type declaration necessary
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export const LoginForm = ({ redirectTo = "/" }: { redirectTo?: string }) => {
+export const LoginForm = ({
+  redirectTo = "/",
+  demoMode,
+}: {
+  redirectTo?: string;
+  demoMode: boolean;
+}) => {
   const router = useRouter();
   const { data: session, isPending } = useSessionReady();
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useIsMounted();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
 
   // Initialize form (React Hook Form provides handleSubmit here)
   const form = useForm<LoginFormValues>({
@@ -75,7 +80,7 @@ export const LoginForm = ({ redirectTo = "/" }: { redirectTo?: string }) => {
           toast.success("Signed in successfully");
           router.push(redirectTo);
         },
-        onError: (ctx: any) => {
+        onError: (ctx) => {
           setIsLoading(false);
           const message = ctx?.error?.message || "Failed to sign in";
           const code = String(ctx?.error?.code ?? "").toUpperCase();
@@ -164,19 +169,27 @@ export const LoginForm = ({ redirectTo = "/" }: { redirectTo?: string }) => {
                   )}
                 />
 
+                {demoMode && (
+                  <DemoFormNotice>
+                    Password sign-in is turned off in this demo. Use Try the demo
+                    below.
+                  </DemoFormNotice>
+                )}
+
                 {/* Submit button */}
                 <Button
                   type="submit"
                   className="w-full hover:cursor-pointer"
-                  disabled={isLoading}
+                  disabled={isLoading || demoMode}
                 >
                   {isLoading ? <Loader /> : "Sign In"}
                 </Button>
               </form>
             </Form>
+            {demoMode && <DemoLoginButton />}
             <div className="flex justify-center items-center">
               <span className="text-sm text-muted-foreground">
-                Don't have an account?
+                Don&apos;t have an account?
               </span>
               <Link href="/signup">
                 <Button

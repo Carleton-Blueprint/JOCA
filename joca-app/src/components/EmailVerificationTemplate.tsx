@@ -36,7 +36,7 @@ export const EmailVerificationTemplate = ({
               Hello {username},
             </Text>
             <Text className="text-start text-sm text-black leading-relaxed">
-              We're excited to have you onboard at <strong>JOCA</strong>. We
+              We&apos;re excited to have you onboard at <strong>JOCA</strong>. We
               hope you enjoy your journey with us. If you have any questions or
               need assistance, feel free to reach out.
             </Text>

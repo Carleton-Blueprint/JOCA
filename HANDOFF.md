@@ -3,7 +3,7 @@
 Operational guide for running and owning the JOCA web stack after Blueprint handoff.
 
 For step-by-step deploy and local setup, see [docs/DEPLOY.md](docs/DEPLOY.md).  
-Env templates: [joca-app/.env.example](joca-app/.env.example) · [joca-cms/.env.example](joca-cms/.env.example).
+Env template: [joca-app/.env.example](joca-app/.env.example).
 
 ---
 
@@ -12,12 +12,12 @@ Env templates: [joca-app/.env.example](joca-app/.env.example) · [joca-cms/.env.
 | Piece               | Path / product                     | Role                                       |
 | ------------------- | ---------------------------------- | ------------------------------------------ |
 | Website (Next.js)   | `joca-app/` → **Vercel**           | Public site, auth, payments, voting UI     |
-| CMS (Strapi 5)      | `joca-cms/` → **Strapi Cloud**     | Events, elections (candidate names)        |
+| Content             | Prisma models in the app database  | Events, elections, candidates              |
 | Auth / app database | **Supabase** Postgres (via Prisma) | Users, sessions, subscriptions, votes      |
 | Payments            | **Stripe**                         | Membership subscriptions + Customer Portal |
 | Email               | **Resend**                         | Verification + membership approval emails  |
 
-Architecture note: login accounts live in Supabase/Prisma (Better Auth). New signups are staff-approved before Stripe payment. Election candidate names live on the Election entry in Strapi; votes are stored in Prisma. Do not treat Strapi Users & Permissions as the primary member login system.
+Architecture note: login accounts live in Supabase/Prisma (Better Auth). New signups are staff-approved before Stripe payment. Events, elections, candidates, and votes are Prisma tables in the same database. There is no separate CMS.
 
 ---
 
@@ -30,7 +30,6 @@ Invite client org admins (or transfer ownership) on every service before Bluepri
 | GitHub       | Repo access (org preferred)     | Source of truth; Vercel deploys from `main` |
 | Vercel       | Project `joca` (team transfer)  | Env vars, domains, production deploys       |
 | Supabase     | Project `JOCA` (`ca-central-1`) | Database + connection strings               |
-| Strapi Cloud | CMS project + admin users       | Content + CMS database                      |
 | Stripe       | Account access / ownership      | Test and live modes                         |
 | Resend       | Account + verified domain       | Sending API key                             |
 
@@ -53,8 +52,8 @@ Also rotate any shared student credentials after transfer.
   - `JOCA_ETRANSFER_SECURITY_QUESTION` / `JOCA_ETRANSFER_SECURITY_ANSWER` (optional; bolded in copy)
   - `JOCA_ETRANSFER_INSTRUCTIONS` (optional freeform notes)
   - `JOCA_ADMIN_EMAILS` (optional; staff dashboard allowlist, else `JOCA_APPROVALS_EMAIL`)
-  - `STRAPI_GRAPHQL_URL`
 - **Do not set** `NEXT_PUBLIC_SKIP_EMAIL_VERIFICATION=true` in production.
+- **Do not set** `DEMO_MODE` on the real site. It is for the public demo only and adds a shared sample login (see [DEPLOY.md](docs/DEPLOY.md#public-demo-deployment)).
 - After attaching a custom domain, update `BETTER_AUTH_URL` and `NEXT_PUBLIC_BETTER_AUTH_URL` to that origin (no trailing slash), then redeploy.
 
 ### 3.2 Supabase (app database)
@@ -81,31 +80,19 @@ Also rotate any shared student credentials after transfer.
 
 Schema changes: run Prisma migrations from `joca-app` (see [DEPLOY.md](docs/DEPLOY.md)).
 
-### 3.3 Strapi Cloud (CMS)
+### 3.3 Events and elections (app database)
 
-**Content types**
+Events and elections are Prisma tables in the app database. There is no CMS or admin UI for them yet.
 
-| Type         | Draft & publish? | Who manages it     | Purpose                                                                 |
-| ------------ | ---------------- | ------------------ | ----------------------------------------------------------------------- |
-| **Event**    | Yes              | Board / CMS admins | Public events page                                                      |
-| **Election** | Yes              | Board / CMS admins | Voting windows, metadata, and a repeatable list of candidate **names** |
+| Table       | Holds                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------- |
+| `event`     | Title, date, 24h `HH:mm` time, location, description, category, optional image URL    |
+| `election`  | Title, category, voting start and end dates (inclusive, America/Toronto calendar days) |
+| `candidate` | Name and ballot position, one row per candidate of an election                        |
 
-**Typical CMS workflows**
+Event categories are `Culture`, `Community`, and `Education`. Election categories are `Executive`, `Committee`, and `Referendum`. Votes reference the election and a candidate of that same election.
 
-1. **Publish an event:** Content Manager → Events → fill title, date, time, location, category (`Culture` `Community` `Education`), description → Publish.
-2. **Run an election:** Create Election (title, category `Executive` `Committee` `Referendum`, voting start/end) → add candidate name entries on the election → Publish. Votes are recorded in the app database (Supabase/Prisma), keyed by election id + candidate name.
-
-**Permissions (important)**
-
-Today the Next.js server calls Strapi GraphQL **without** an API token (`joca-app/src/lib/strapi.ts`). That means Public (or equivalent) GraphQL permissions must allow at least:
-
-- **Event / Election:** find / findOne (read published content)
-
-Remove any leftover **Member** / **Candidate** Public permissions if they remain from older deploys (those content types no longer exist).
-
-**Hardening recommendation before public launch:** create a Strapi API token with only those permissions, send it as `Authorization: Bearer …` from the Next.js server, and lock down the Public role. Document the token in Vercel (e.g. future `STRAPI_API_TOKEN`) once the code is updated.
-
-**CORS:** default `strapi::cors`. After the custom domain is live, restrict allowed origins to the production (and preview) site URLs in Strapi Cloud / middleware config.
+**Edit content:** change `joca-app/prisma/seed.ts`, then run `bunx prisma db seed` with `DATABASE_URL` and `DIRECT_URL` pointing at the target database. The seed upserts by fixed id, so you can rerun it. Removing a candidate from the seed deletes that candidate and its votes. See [DEPLOY.md](docs/DEPLOY.md#edit-events-and-elections) for caching.
 
 ### 3.4 Stripe (memberships)
 

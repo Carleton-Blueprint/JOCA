@@ -5,6 +5,8 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // eslint-plugin-react's version auto-detect calls context.getFilename, which ESLint 10 removed.
+  { settings: { react: { version: "19.2" } } },
   globalIgnores([
     ".next/**",
     "out/**",

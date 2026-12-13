@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Loading from "../loading";
+import { isDemoMode } from "@/lib/demo";
 
 /** Only same-origin relative paths (blocks open redirects). */
 function safeRedirectPath(value: string | undefined): string | null {
@@ -25,7 +26,7 @@ async function LoginGate({
 
   if (session?.user) redirect(afterLogin);
 
-  return <LoginForm redirectTo={afterLogin} />;
+  return <LoginForm redirectTo={afterLogin} demoMode={isDemoMode()} />;
 }
 
 export default function LoginPage({

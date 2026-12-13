@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useIsMounted } from "@/lib/use-is-mounted";
+import { DemoFormNotice } from "@/components/DemoFormNotice";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
@@ -73,10 +75,10 @@ type ProfileValues = z.infer<typeof profileSchema>;
 type PasswordValues = z.infer<typeof passwordSchema>;
 type DeleteValues = z.infer<typeof deleteSchema>;
 
-export const AccountPageComponent = () => {
+export const AccountPageComponent = ({ demoMode }: { demoMode: boolean }) => {
   const router = useRouter();
   const { data: session, isPending } = useSessionReady();
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useIsMounted();
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -85,8 +87,6 @@ export const AccountPageComponent = () => {
   const [pendingDeletePassword, setPendingDeletePassword] = useState<
     string | null
   >(null);
-
-  useEffect(() => setIsMounted(true), []);
 
   const profileForm = useForm<ProfileValues>({
     resolver: zodResolver(profileSchema),
@@ -259,6 +259,12 @@ export const AccountPageComponent = () => {
         </p>
       </header>
 
+      {demoMode && (
+        <DemoFormNotice>
+          The demo account is shared, so changes are turned off.
+        </DemoFormNotice>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Profile</CardTitle>
@@ -301,7 +307,7 @@ export const AccountPageComponent = () => {
               <Button
                 type="submit"
                 className="hover:cursor-pointer"
-                disabled={isSavingProfile}
+                disabled={isSavingProfile || demoMode}
               >
                 {isSavingProfile ? "Saving..." : "Save changes"}
               </Button>
@@ -367,7 +373,7 @@ export const AccountPageComponent = () => {
               <Button
                 type="submit"
                 className="hover:cursor-pointer"
-                disabled={isSavingPassword}
+                disabled={isSavingPassword || demoMode}
               >
                 {isSavingPassword ? "Saving..." : "Update password"}
               </Button>
@@ -407,7 +413,7 @@ export const AccountPageComponent = () => {
                 type="submit"
                 variant="destructive"
                 className="hover:cursor-pointer"
-                disabled={isDeleting}
+                disabled={isDeleting || demoMode}
               >
                 {isDeleting ? "Deleting..." : "Delete account"}
               </Button>
