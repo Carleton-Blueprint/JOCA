@@ -15,7 +15,7 @@ Neon Postgres. `DATABASE_URL` is the pooled connection string, used by the runni
 
 ## Demo mode
 
-`DEMO_MODE=true` turns on the public demo. `isDemoMode()` in `joca-app/src/lib/demo.ts` is the only switch. It shows a banner in the root layout and a **Try the demo** button on `/login`. The button calls `signInAsDemoMember` (`joca-app/src/app/login/actions.ts`). That action resets the shared `demo@example.com` account to an approved, paid member with no votes, then signs in. When `DEMO_MODE` is unset, nothing demo-related renders and the action refuses.
+`DEMO_MODE=true` turns on the public demo. `isDemoMode()` in `joca-app/src/lib/demo.ts` is the only switch. It shows a banner in the root layout, a **Try the demo** button on `/login`, and hides the real contact details and social links in the footer. The button calls `signInAsDemoMember` (`joca-app/src/app/login/actions.ts`). That action resets the shared `demo@example.com` account to an approved, paid member with no votes, then signs in. When `DEMO_MODE` is unset, nothing demo-related renders and the action refuses.
 
 ## Supabase
 
