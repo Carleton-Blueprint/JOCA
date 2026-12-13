@@ -58,6 +58,5 @@ CLAUDE.local.md
 /playwright-report/
 
 #Prisma
-prisma/seed.ts
 prisma/generated/prisma
 

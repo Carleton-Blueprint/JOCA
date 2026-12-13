@@ -37,6 +37,62 @@ model User {
   @@map("user")
 }
 
+enum EventCategory {
+  Culture
+  Community
+  Education
+}
+
+enum ElectionCategory {
+  Executive
+  Committee
+  Referendum
+}
+
+model Event {
+  id          String        @id @default(cuid())
+  title       String
+  date        DateTime      @db.Date
+  /// 24h "HH:mm"
+  time        String
+  location    String
+  description String?
+  category    EventCategory
+  imageUrl    String?
+  createdAt   DateTime      @default(now())
+
+  @@index([date])
+  @@map("event")
+}
+
+model Election {
+  id              String           @id @default(cuid())
+  title           String
+  location        String?
+  description     String?
+  category        ElectionCategory
+  votingDateStart DateTime         @db.Date
+  votingDateEnd   DateTime         @db.Date
+  candidates      Candidate[]
+  votes           Vote[]
+
+  @@map("election")
+}
+
+model Candidate {
+  id         String   @id @default(cuid())
+  electionId String
+  name       String
+  /// Ballot order
+  position   Int
+  election   Election @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  votes      Vote[]
+
+  @@unique([id, electionId])
+  @@index([electionId])
+  @@map("candidate")
+}
+
 model Vote {
   id          String   @id @default(cuid())
   userId      String
@@ -44,7 +100,10 @@ model Vote {
   candidateId String
   createdAt   DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  election  Election  @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  // Composite key: a vote can only point at a candidate of its own election.
+  candidate Candidate @relation(fields: [candidateId, electionId], references: [id, electionId], onDelete: Cascade)
 
   @@unique([userId, electionId])
   @@index([electionId])
