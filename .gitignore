@@ -1,2 +1,4 @@
 .playwright-mcp
 .claude
+# Removed Strapi CMS; keep any leftover local files out of git
+joca-cms/

@@ -4,11 +4,11 @@ import { Prisma } from "../../prisma/generated/prisma/client";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
-import { getElection } from "@/lib/strapi";
+import { getElection } from "@/lib/content";
 import { isWithinVotingWindow } from "@/lib/utils";
 
 export async function voteForCandidate(
-  candidateStableId: string,
+  candidateId: string,
   electionId: string,
 ): Promise<{ voteCount: number }> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -23,30 +23,24 @@ export async function voteForCandidate(
   const election = await getElection(electionId);
   if (!election) throw new Error("Election not found.");
 
-  if (
-    !election.votingDateStart ||
-    !election.votingDateEnd ||
-    !isWithinVotingWindow(election.votingDateStart, election.votingDateEnd)
-  ) {
+  if (!isWithinVotingWindow(election.votingDateStart, election.votingDateEnd)) {
     throw new Error("Voting is closed for this election.");
   }
 
-  const candidates = election.candidates ?? [];
-  const candidate = candidates.find((c) => c.stableId === candidateStableId);
-  if (!candidate?.stableId) {
+  if (!election.candidates.some((c) => c.id === candidateId)) {
     throw new Error("Selected candidate is not part of this election.");
   }
 
   const userId = session.user.id;
 
   // Single atomic DB write. Unique(userId, electionId) prevents double-votes
-  // and races — candidateId stores the immutable Strapi stableId.
+  // and races; the (candidateId, electionId) foreign key keeps the ballot honest.
   try {
     await prisma.vote.create({
       data: {
         userId,
         electionId,
-        candidateId: candidate.stableId,
+        candidateId,
       },
     });
   } catch (error) {
@@ -65,7 +59,7 @@ export async function voteForCandidate(
   }
 
   const voteCount = await prisma.vote.count({
-    where: { electionId, candidateId: candidate.stableId },
+    where: { electionId, candidateId },
   });
 
   return { voteCount };

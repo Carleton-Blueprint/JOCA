@@ -33,14 +33,14 @@ export const EventCard = ({ event }: { event: Event }) => {
       <Card
         className={cn(
           "flex flex-col relative overflow-hidden",
-          event.image?.url && "pt-0",
+          event.imageUrl && "pt-0",
         )}
       >
-        {event.image?.url ? (
+        {event.imageUrl ? (
           <div className="relative aspect-[16/9] w-full overflow-hidden">
             <img
-              src={event.image.url}
-              alt={event.image.alternativeText || event.title}
+              src={event.imageUrl}
+              alt={event.title}
               className="size-full object-cover"
             />
           </div>
@@ -115,10 +115,10 @@ export const EventCard = ({ event }: { event: Event }) => {
           </DialogHeader>
 
           <div className="space-y-4">
-            {event.image?.url ? (
+            {event.imageUrl ? (
               <img
-                src={event.image.url}
-                alt={event.image.alternativeText || event.title}
+                src={event.imageUrl}
+                alt={event.title}
                 className="w-full rounded-md object-cover"
               />
             ) : null}

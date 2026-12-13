@@ -43,9 +43,7 @@ export const ElectionCard = ({
 }) => {
   const router = useRouter();
   const [selectedCandidate, setSelectedCandidate] =
-    React.useState<Candidate | null>(
-      election.candidates?.find((c) => Boolean(c.stableId)) ?? null,
-    );
+    React.useState<Candidate | null>(election.candidates[0] ?? null);
   const [open, setOpen] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
   const [voting, setVoting] = React.useState(false);
@@ -66,10 +64,10 @@ export const ElectionCard = ({
   };
 
   const handleVote = async () => {
-    if (!selectedCandidate?.stableId) return;
+    if (!selectedCandidate) return;
     setVoting(true);
     try {
-      await voteForCandidate(selectedCandidate.stableId, election.documentId);
+      await voteForCandidate(selectedCandidate.id, election.id);
       setConfirming(false);
       setOpen(false);
       setHasVoted(true);
@@ -116,7 +114,7 @@ export const ElectionCard = ({
                 onClick={() => setOpen(true)}
                 disabled={
                   hasVoted ||
-                  (election.candidates?.length ?? 0) < 2 ||
+                  election.candidates.length < 2 ||
                   !votingOpen
                 }
               >
@@ -193,10 +191,7 @@ export const ElectionCard = ({
                 </div>
 
                 {(() => {
-                  const ballot = (election.candidates ?? []).filter(
-                    (c): c is Candidate & { stableId: string } =>
-                      Boolean(c.stableId),
-                  );
+                  const ballot = election.candidates;
                   if (ballot.length <= 1) return null;
                   return (
                   <section className="space-y-2">
@@ -205,26 +200,26 @@ export const ElectionCard = ({
                       <span className="text-xl">Candidates</span>
                     </div>
                     <RadioGroup
-                      defaultValue={ballot[0]?.stableId}
+                      defaultValue={ballot[0]?.id}
                       onValueChange={(value: string) => {
                         setSelectedCandidate(
-                          ballot.find((c) => c.stableId === value) ?? null,
+                          ballot.find((c) => c.id === value) ?? null,
                         );
                       }}
                     >
                       {ballot.map((candidate) => (
                         <div
-                          key={candidate.stableId}
+                          key={candidate.id}
                           className="flex items-center gap-2"
                         >
-                          <FieldLabel htmlFor={candidate.stableId}>
+                          <FieldLabel htmlFor={candidate.id}>
                             <Field orientation="horizontal">
                               <FieldContent>
                                 <FieldTitle>{candidate.name}</FieldTitle>
 
                                 <RadioGroupItem
-                                  value={candidate.stableId}
-                                  id={candidate.stableId}
+                                  value={candidate.id}
+                                  id={candidate.id}
                                   className="text-black dark:text-white p-2"
                                 />
                               </FieldContent>

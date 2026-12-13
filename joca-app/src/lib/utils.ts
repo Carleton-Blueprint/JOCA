@@ -19,7 +19,7 @@ export const formatTime = (timeStr: string) => {
   return `${hour}:${m} ${suffix}`;
 };
 
-/** Parse a Strapi date (YYYY-MM-DD) as local midnight — not UTC. */
+/** Parse a YYYY-MM-DD date as local midnight, not UTC. */
 export function parseLocalDate(date: string): Date {
   const [year, month, day] = date.split("T")[0].split("-").map(Number);
   return new Date(year, month - 1, day);

@@ -66,7 +66,7 @@ export const EventCards = ({ events }: { events: Event[] }) => {
           />
         ) : (
           filteredEvents.map((event: Event) => (
-            <EventCard event={event} key={event.documentId} />
+            <EventCard event={event} key={event.id} />
           ))
         )}
       </section>

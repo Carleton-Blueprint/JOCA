@@ -1,34 +1,28 @@
+// Serializable view shapes passed to client components. Dates are "YYYY-MM-DD".
+
 export type Candidate = {
-  /** Immutable ballot id from Strapi (survives name edits). Filled by CMS lifecycle. */
-  stableId?: string | null;
+  id: string;
   name: string;
 };
 
-export type StrapiMedia = {
-  url: string;
-  alternativeText?: string | null;
-  width?: number | null;
-  height?: number | null;
-};
-
 export type Event = {
-  documentId: string;
+  id: string;
   title: string;
-  date: string; // ISO date (YYYY-MM-DD)
-  time: string; // e.g. 6:00 PM
+  date: string;
+  time: string; // 24h "HH:mm"
   location: string;
-  description?: string;
+  description: string | null;
   category: "Culture" | "Community" | "Education";
-  image?: StrapiMedia | null;
+  imageUrl: string | null;
 };
 
 export type Election = {
-  documentId: string;
+  id: string;
   title: string;
-  location?: string;
-  description?: string;
+  location: string | null;
+  description: string | null;
   category: "Executive" | "Committee" | "Referendum";
-  votingDateStart: string; // ISO date (YYYY-MM-DD)
-  votingDateEnd: string; // ISO date (YYYY-MM-DD)
-  candidates?: Candidate[];
+  votingDateStart: string;
+  votingDateEnd: string;
+  candidates: Candidate[]; // ballot order
 };

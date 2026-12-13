@@ -6,7 +6,7 @@ import { NotLoggedIn } from "@/components/NotLoggedIn";
 import { NotPaid } from "@/components/NotPaid";
 import prisma from "@/lib/prisma";
 import { EmailNotVerified } from "@/components/EmailNotVerified";
-import { getElections, getVotedElectionIds } from "@/lib/strapi";
+import { getElections, getVotedElectionIds } from "@/lib/content";
 import type { Election } from "@/lib/types";
 import { ElectionsListFallback } from "./ElectionsListFallback";
 import { isEmailUnverified } from "@/lib/email-verification";
@@ -21,7 +21,7 @@ async function ElectionsList({
 }) {
   const elections = await electionsPromise;
   const votedElectionIds = await getVotedElectionIds(
-    elections.map((election) => election.documentId),
+    elections.map((election) => election.id),
     userId,
   );
 
@@ -42,7 +42,7 @@ async function ElectionsContent() {
 
   if (isEmailUnverified(session.user)) return <EmailNotVerified />;
 
-  // Start Strapi fetch early so it overlaps with the subscription check
+  // Start the elections read early so it overlaps with the subscription check
   const electionsPromise = getElections();
 
   /* Use a direct prisma query to bypass the 60s cookie cache on session data */
