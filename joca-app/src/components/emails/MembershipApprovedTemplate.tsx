@@ -111,5 +111,3 @@ export const MembershipApprovedTemplate = ({
     </Html>
   );
 };
-
-export default MembershipApprovedTemplate;

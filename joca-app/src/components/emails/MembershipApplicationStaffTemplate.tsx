@@ -70,5 +70,3 @@ export const MembershipApplicationStaffTemplate = ({
     </Html>
   );
 };
-
-export default MembershipApplicationStaffTemplate;

@@ -15,10 +15,10 @@ import { getEtransferInstructions } from "@/lib/membership-etransfer";
 import { isEmailVerificationSkipped } from "@/lib/email-verification";
 
 /** Marker on Subscription.billingInterval for manual Interac e-Transfer memberships. */
-export const ETRANSFER_BILLING_INTERVAL = "etransfer";
+const ETRANSFER_BILLING_INTERVAL = "etransfer";
 
 /** Stripe Customer metadata flag: e-Transfer already activated this membership. */
-export const STRIPE_ETRANSFER_ACTIVE_META = "joca_etransfer_active";
+const STRIPE_ETRANSFER_ACTIVE_META = "joca_etransfer_active";
 
 const stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY!);
 

@@ -3,7 +3,7 @@
  * actionable-application counter.
  * Prefer JOCA_ADMIN_EMAILS (comma-separated). Falls back to JOCA_APPROVALS_EMAIL.
  */
-export function getJocaAdminEmails(): string[] {
+function getJocaAdminEmails(): string[] {
   const fromList = process.env.JOCA_ADMIN_EMAILS?.split(",") ?? [];
   const fromApprovals = process.env.JOCA_APPROVALS_EMAIL
     ? [process.env.JOCA_APPROVALS_EMAIL]

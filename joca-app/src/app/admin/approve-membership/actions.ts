@@ -10,7 +10,7 @@ import {
 } from "@/lib/membership-checkout";
 import { isMembershipPlanId } from "@/lib/membership-plans";
 
-export type ApproveActionResult =
+type ApproveActionResult =
   | { ok: true; message: string }
   | { ok: false; message: string };
 

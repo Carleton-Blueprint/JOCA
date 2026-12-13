@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { createMembershipCheckoutUrl } from "@/lib/membership-checkout";
 
-export type StartCheckoutResult =
+type StartCheckoutResult =
   | { ok: true; checkoutUrl: string }
   | { ok: false; message: string };
 

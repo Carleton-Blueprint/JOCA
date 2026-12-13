@@ -132,13 +132,13 @@ export const auth = betterAuth({
     }),
   },
   session: {
-    expiresIn: 36000, //10 hours
+    expiresIn: 36000,
     // Sensitive ops (e.g. password change / account deletion without password)
     // require a session created within this window.
     freshAge: SESSION_FRESH_AGE_SECONDS,
     cookieCache: {
       enabled: true,
-      maxAge: 60, //1 minute
+      maxAge: 60,
       strategy: "compact",
     },
   },
@@ -162,7 +162,7 @@ export const auth = betterAuth({
       }
       try {
         await resend.emails.send({
-          from: EMAIL_FROM, //TODO: Change to JOCA email once prod domain is verified
+          from: EMAIL_FROM,
           to: user.email,
           subject: "Verify your email",
           react: EmailVerificationTemplate({
@@ -177,24 +177,21 @@ export const auth = betterAuth({
     sendOnSignUp: process.env.NEXT_PUBLIC_SKIP_EMAIL_VERIFICATION !== "true",
     sendOnSignIn: process.env.NEXT_PUBLIC_SKIP_EMAIL_VERIFICATION !== "true",
     autoSignInAfterVerification: true,
-    expiresIn: 3600, //1 hour
+    expiresIn: 3600,
     afterEmailVerification: async (user: { id: string }) => {
       await notifyJocaOfMembershipApplication(user.id);
     },
   },
-  /* Rate Limiting:
-  User cannot make more than 100 requests per minute to the API
-  Prevents spam during signup/login/verification email resend
-  */
   rateLimit: {
     enabled: true,
-    max: 100, //max number of requests per window
-    window: 60, //window in seconds
+    max: 100,
+    window: 60,
   },
   plugins: [
     stripe({
       stripeClient,
       stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || "",
+      // createCustomerOnSignUp stays unset: it creates a second Stripe customer at checkout.
       subscription: {
         enabled: true,
         // Defense in depth; JOCA also blocks /subscription/upgrade in hooks.before.

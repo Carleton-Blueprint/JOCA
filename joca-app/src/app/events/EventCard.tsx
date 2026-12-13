@@ -78,7 +78,6 @@ export const EventCard = ({
           </CardDescription>
         </CardHeader>
 
-        {/* Footer */}
         <CardFooter>
           <div className="flex flex-wrap gap-6 justify-between w-full">
             {event.category ? (

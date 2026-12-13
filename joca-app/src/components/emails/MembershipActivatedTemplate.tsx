@@ -49,5 +49,3 @@ export const MembershipActivatedTemplate = ({
     </Html>
   );
 };
-
-export default MembershipActivatedTemplate;

@@ -7,7 +7,7 @@ import prisma from "@/lib/prisma";
 import { isJocaAdminEmail } from "@/lib/joca-admin";
 import { deleteUserAccountCompletely } from "@/lib/delete-user-account";
 
-export type AdminActionResult =
+type AdminActionResult =
   | { ok: true; message: string }
   | { ok: false; message: string };
 

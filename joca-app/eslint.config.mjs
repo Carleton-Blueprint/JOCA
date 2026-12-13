@@ -7,6 +7,40 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // eslint-plugin-react's version auto-detect calls context.getFilename, which ESLint 10 removed.
   { settings: { react: { version: "19.2" } } },
+  {
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@prisma/client",
+              message: 'Import the Prisma client from "@/lib/prisma".',
+            },
+          ],
+          patterns: [
+            {
+              group: ["@supabase/*"],
+              message:
+                "Login and data go through Better Auth and Prisma. Supabase is only ever hosted Postgres.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    ignores: ["src/lib/demo.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "MemberExpression[property.name='DEMO_MODE']",
+          message: 'Use isDemoMode() from "@/lib/demo".',
+        },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

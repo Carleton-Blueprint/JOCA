@@ -10,7 +10,7 @@ export const MEMBERSHIP_PLANS = [
 
 export type MembershipPlanId = (typeof MEMBERSHIP_PLANS)[number]["id"];
 
-export const MEMBERSHIP_PLAN_IDS = MEMBERSHIP_PLANS.map((p) => p.id);
+const MEMBERSHIP_PLAN_IDS = MEMBERSHIP_PLANS.map((p) => p.id);
 
 export const MEMBERSHIP_STATUS = {
   PENDING_APPROVAL: "pending_approval",
@@ -18,7 +18,7 @@ export const MEMBERSHIP_STATUS = {
   REJECTED: "rejected",
 } as const;
 
-export type MembershipStatus =
+type MembershipStatus =
   (typeof MEMBERSHIP_STATUS)[keyof typeof MEMBERSHIP_STATUS];
 
 export function isMembershipPlanId(value: string): value is MembershipPlanId {

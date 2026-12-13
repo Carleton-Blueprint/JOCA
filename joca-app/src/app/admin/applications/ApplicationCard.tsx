@@ -45,7 +45,7 @@ import { adminDeleteUserAction } from "@/app/admin/members/actions";
 
 type ConfirmAction = "approve" | "reject" | "delete";
 
-export type ApplicationCardData = {
+type ApplicationCardData = {
   id: string;
   firstName: string;
   lastName: string;

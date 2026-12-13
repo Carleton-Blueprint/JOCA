@@ -33,13 +33,11 @@ import { AlreadyLoggedIn } from "@/components/AlreadyLoggedIn";
 import { DemoLoginButton } from "./DemoLoginButton";
 import { DemoFormNotice } from "@/components/DemoFormNotice";
 
-//handleSubmit validates the form using this schema
 const loginSchema = z.object({
   email: z.email("Invalid email"),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
-// Infers types based on schema so no external type declaration necessary
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const LoginForm = ({
@@ -55,7 +53,6 @@ export const LoginForm = ({
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Initialize form (React Hook Form provides handleSubmit here)
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -123,14 +120,12 @@ export const LoginForm = ({
                 onSubmit={form.handleSubmit(onSubmit)}
                 className="w-full max-w-sm space-y-6"
               >
-                {/* Error message */}
                 {error && (
                   <div className="p-3 text-sm text-red-500 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 rounded-md">
                     {error}
                   </div>
                 )}
 
-                {/* Email field */}
                 <FormField
                   control={form.control}
                   name="email"
@@ -149,7 +144,6 @@ export const LoginForm = ({
                   )}
                 />
 
-                {/* Password field */}
                 <FormField
                   control={form.control}
                   name="password"
@@ -176,7 +170,6 @@ export const LoginForm = ({
                   </DemoFormNotice>
                 )}
 
-                {/* Submit button */}
                 <Button
                   type="submit"
                   className="w-full hover:cursor-pointer"

@@ -26,10 +26,10 @@ export function parseLocalDate(date: string): Date {
 }
 
 /** Inclusive calendar-day voting window in America/Toronto (not server/browser TZ). */
-export const VOTING_TIMEZONE = "America/Toronto";
+const VOTING_TIMEZONE = "America/Toronto";
 
 /** YYYY-MM-DD for `date` in `timeZone` (lexicographically comparable). */
-export function calendarDateInTimeZone(
+function calendarDateInTimeZone(
   date: Date,
   timeZone: string,
 ): string {

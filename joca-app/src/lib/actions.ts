@@ -46,11 +46,6 @@ export async function voteForCandidate(
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
-      /* P2002: Unique constraint violation: When you attempt to create/update a record
-      that would result in duplicate entries
-      In this case, the unique constraint is on the combination of userId and electionId 
-      (voting more than once on the same user)
-      */
       error.code === "P2002"
     ) {
       throw new Error("You have already voted in this election.");

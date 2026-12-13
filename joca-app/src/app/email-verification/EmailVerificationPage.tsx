@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useIsMounted } from "@/lib/use-is-mounted";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { sendVerificationEmail, useSession } from "@/lib/auth-client";
+import { sendVerificationEmail, useSessionReady } from "@/lib/auth-client";
 import { toast } from "sonner";
 import { Loader } from "@/components/ui/loader";
 import Link from "next/link";
@@ -31,7 +31,7 @@ export const EmailVerification = ({
   const [cooldown, setCooldown] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const isMounted = useIsMounted();
-  const { data: session } = useSession();
+  const { data: session } = useSessionReady();
 
   useEffect(() => {
     setCooldown(getSecondsRemaining());

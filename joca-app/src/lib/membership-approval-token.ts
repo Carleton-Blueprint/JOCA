@@ -16,7 +16,7 @@ function signPayload(payload: string): string {
   return createHmac("sha256", getSecret()).update(payload).digest("base64url");
 }
 
-export function createMembershipApprovalToken(userId: string): string {
+function createMembershipApprovalToken(userId: string): string {
   const exp = Date.now() + TOKEN_TTL_MS;
   const payload = `${PURPOSE}:${userId}:${exp}`;
   const sig = signPayload(payload);
