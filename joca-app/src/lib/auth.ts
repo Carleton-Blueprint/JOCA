@@ -94,7 +94,9 @@ export const auth = betterAuth({
       // this refuses the same requests when they are sent directly.
       if (
         isDemoMode() &&
-        (ctx.path === "/sign-up/email" || ctx.path === "/update-user")
+        (ctx.path === "/sign-up/email" ||
+          ctx.path === "/update-user" ||
+          ctx.path === "/delete-user")
       ) {
         throw new APIError("FORBIDDEN", {
           message: "This is turned off in the demo.",
