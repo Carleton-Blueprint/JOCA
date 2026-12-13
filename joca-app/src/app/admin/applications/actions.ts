@@ -12,7 +12,7 @@ import {
 import { isMembershipPlanId } from "@/lib/membership-plans";
 
 type AdminActionResult =
-  | { ok: true; message: string }
+  | { ok: true; message: string; emailFailed?: boolean }
   | { ok: false; message: string };
 
 async function requireAdmin(): Promise<
@@ -69,11 +69,14 @@ export async function adminRejectApplicationAction(
   if (!userId) return { ok: false, message: "Missing applicant id." };
 
   try {
-    await rejectMembershipApplication({ userId });
+    const { emailSent } = await rejectMembershipApplication({ userId });
     revalidatePath("/admin/applications");
     return {
       ok: true,
-      message: "Application rejected. The member has been notified.",
+      emailFailed: !emailSent,
+      message: emailSent
+        ? "Application rejected. The member has been notified."
+        : "Application rejected, but the email did not send. Tell the member directly.",
     };
   } catch (error) {
     return {
@@ -94,11 +97,14 @@ export async function adminConfirmEtransferAction(
   if (!userId) return { ok: false, message: "Missing applicant id." };
 
   try {
-    await confirmEtransferPayment({ userId });
+    const { emailSent } = await confirmEtransferPayment({ userId });
     revalidatePath("/admin/applications");
     return {
       ok: true,
-      message: "Interac e-Transfer confirmed. Membership is active.",
+      emailFailed: !emailSent,
+      message: emailSent
+        ? "Interac e-Transfer confirmed. Membership is active."
+        : "Interac e-Transfer confirmed and membership is active, but the email did not send. Tell the member directly.",
     };
   } catch (error) {
     return {

@@ -337,6 +337,25 @@ async function sendApprovalEmail(
   }
 }
 
+/**
+ * Emails that follow a decision which stands either way. Returns false rather
+ * than throwing, so staff are told to follow up instead of seeing a failure.
+ */
+async function sendNotice(
+  userId: string,
+  email: Parameters<NonNullable<typeof resend>["emails"]["send"]>[0],
+): Promise<boolean> {
+  if (!resend) return false;
+  try {
+    const { error } = await resend.emails.send(email);
+    if (!error) return true;
+    console.error(`[membership] Email for user ${userId} did not send: ${error.message}`);
+  } catch (error) {
+    console.error(`[membership] Email for user ${userId} did not send:`, error);
+  }
+  return false;
+}
+
 export async function approveMembershipApplication(params: {
   userId: string;
   planId: string;
@@ -394,7 +413,7 @@ export async function approveMembershipApplication(params: {
 
 export async function rejectMembershipApplication(params: {
   userId: string;
-}): Promise<void> {
+}): Promise<{ emailSent: boolean }> {
   const user = await prisma.user.findUnique({ where: { id: params.userId } });
   if (!user) throw new Error("User not found");
 
@@ -422,16 +441,15 @@ export async function rejectMembershipApplication(params: {
     },
   });
 
-  if (resend) {
-    await resend.emails.send({
-      from: EMAIL_FROM,
-      to: user.email,
-      subject: "Update on your JOCA membership application",
-      react: MembershipRejectedTemplate({
-        username: user.firstName || user.name,
-      }),
-    });
-  }
+  const emailSent = await sendNotice(user.id, {
+    from: EMAIL_FROM,
+    to: user.email,
+    subject: "Update on your JOCA membership application",
+    react: MembershipRejectedTemplate({
+      username: user.firstName || user.name,
+    }),
+  });
+  return { emailSent };
 }
 
 /**
@@ -440,7 +458,7 @@ export async function rejectMembershipApplication(params: {
  */
 export async function confirmEtransferPayment(params: {
   userId: string;
-}): Promise<void> {
+}): Promise<{ emailSent: boolean }> {
   const user = await prisma.user.findUnique({ where: { id: params.userId } });
   if (!user) throw new Error("User not found");
 
@@ -501,15 +519,14 @@ export async function confirmEtransferPayment(params: {
     });
   }
 
-  if (resend) {
-    await resend.emails.send({
-      from: EMAIL_FROM,
-      to: user.email,
-      subject: "Your JOCA membership is now active",
-      react: MembershipActivatedTemplate({
-        username: user.firstName || user.name,
-        planLabel: getPlanLabel(user.approvedPlan),
-      }),
-    });
-  }
+  const emailSent = await sendNotice(user.id, {
+    from: EMAIL_FROM,
+    to: user.email,
+    subject: "Your JOCA membership is now active",
+    react: MembershipActivatedTemplate({
+      username: user.firstName || user.name,
+      planLabel: getPlanLabel(user.approvedPlan),
+    }),
+  });
+  return { emailSent };
 }

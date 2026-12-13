@@ -88,7 +88,11 @@ export function ApplicationCard({
     !paid && status === MEMBERSHIP_STATUS.APPROVED;
 
   const runAction = (
-    action: () => Promise<{ ok: boolean; message: string }>,
+    action: () => Promise<{
+      ok: boolean;
+      message: string;
+      emailFailed?: boolean;
+    }>,
     onOk?: () => void,
   ) => {
     setError(null);
@@ -97,7 +101,12 @@ export function ApplicationCard({
       if (result.ok) {
         onOk?.();
         // A toast, because revalidation can remove this card along with anything inside it.
-        toast.success(result.message);
+        if (result.emailFailed) {
+          // Longer than the default: staff have to act on this one.
+          toast.warning(result.message, { duration: 15_000 });
+        } else {
+          toast.success(result.message);
+        }
         notifyMembershipChanged();
       } else {
         setError(result.message);

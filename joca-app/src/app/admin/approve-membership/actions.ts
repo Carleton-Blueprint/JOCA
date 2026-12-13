@@ -11,7 +11,7 @@ import {
 import { isMembershipPlanId } from "@/lib/membership-plans";
 
 type ApproveActionResult =
-  | { ok: true; message: string }
+  | { ok: true; message: string; emailFailed?: boolean }
   | { ok: false; message: string };
 
 /**
@@ -87,10 +87,15 @@ export async function rejectMembershipAction(
   if (!gate.ok) return gate;
 
   try {
-    await rejectMembershipApplication({ userId: gate.userId });
+    const { emailSent } = await rejectMembershipApplication({
+      userId: gate.userId,
+    });
     return {
       ok: true,
-      message: "Application rejected. The member has been notified by email.",
+      emailFailed: !emailSent,
+      message: emailSent
+        ? "Application rejected. The member has been notified by email."
+        : "Application rejected, but the email did not send. Tell the member directly.",
     };
   } catch (error) {
     const message =
