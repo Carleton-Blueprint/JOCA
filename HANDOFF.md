@@ -114,7 +114,7 @@ https://<YOUR_DOMAIN>/api/auth/stripe/webhook
 **Membership approval flow**
 
 1. Member signs up (suggests a plan) and verifies email.
-2. App emails `JOCA_APPROVALS_EMAIL` with applicant details + a signed review link (`/admin/approve-membership?token=…`, ~30 day expiry).
+2. App emails `JOCA_APPROVALS_EMAIL` with applicant details + a signed review link (`/admin/approve-membership?token=…`, 7 day expiry).
 3. Staff pick/override the plan and **Approve** → app creates a Stripe Checkout Session and Resend-emails the member with card payment + (optional) Interac e-Transfer instructions. **Reject** notifies the member and blocks payment.
 4. **Card path:** member pays via Stripe → Better Auth Stripe webhooks activate `Subscription` → Elections unlock; **Manage membership** (Customer Portal) appears when a Stripe subscription id exists.
 5. **Interac e-Transfer path (manual):** member sends e-Transfer to `JOCA_ETRANSFER_EMAIL` outside Stripe. Staff reopen the same review link and click **Mark Interac e-Transfer as received** → app activates a local `Subscription` (`billingInterval=etransfer`, no Stripe subscription). This will **not** appear in the Stripe Dashboard.
@@ -145,6 +145,9 @@ Set `JOCA_APPROVALS_EMAIL` on Vercel when the inbox address is known. Set `JOCA_
 5. Local forwarding: `stripe listen --forward-to localhost:3000/api/auth/stripe/webhook`.
 
 Billing portal and checkout are wired in the app UI. Checkout links for new members are also created on staff approval. No Stripe Connect.
+
+- **Price changes:** create the new Stripe Price and move the lookup key to it. No redeploy.
+- **Deleting members:** use `/admin/members`. Deleting the row in the database does not cancel their Stripe subscription.
 
 ### 3.5 Resend (email)
 

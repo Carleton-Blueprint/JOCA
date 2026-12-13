@@ -14,19 +14,6 @@ Companion to [HANDOFF.md](../HANDOFF.md). Covers local development and productio
 
 ---
 
-## Repository layout
-
-```text
-JOCA/
-├── joca-app/          # Next.js site → Vercel
-├── docs/              # ADRs + this guide
-└── HANDOFF.md         # Client ownership / ops
-```
-
-Events and elections live in the app database (Prisma models `Event`, `Election`, `Candidate`). There is no separate CMS.
-
----
-
 ## Database: Neon
 
 1. Create a Neon project. The free plan is enough for the demo.
@@ -184,18 +171,3 @@ Paste the signing secret into Vercel as `STRIPE_WEBHOOK_SECRET`. Use the **live*
 | Payments not activating | Stripe webhook delivery logs. Verify the secret and events. Check the `subscription` table. |
 | Events or elections missing | Check that `bunx prisma db seed` ran against this database. Redeploy to clear the list cache. |
 | Email not sending | Resend logs, domain verification, `RESEND_API_KEY` |
-
----
-
-## Quick command cheat sheet
-
-```bash
-# App
-cd joca-app && bun run dev
-cd joca-app && bun run build && bun run start
-cd joca-app && bun prisma migrate deploy
-cd joca-app && bun prisma db seed
-
-# Stripe local
-stripe listen --forward-to localhost:3000/api/auth/stripe/webhook
-```

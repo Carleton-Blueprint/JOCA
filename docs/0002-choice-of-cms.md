@@ -1,5 +1,5 @@
 ADR 0002: Content Management System Selection
-Status: Accepted
+Status: Superseded. Events and elections are Prisma tables in the app database; Strapi was removed.
 
 Context: Non-technical JOCA board members need to update event details, election candidate bios, and news without touching code.
 

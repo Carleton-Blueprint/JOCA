@@ -58,9 +58,9 @@ JOCA/
 
 | Doc | Purpose |
 |-----|---------|
-| [HANDOFF.md](HANDOFF.md) | Client ownership, service runbooks, acceptance checklist |
+| [HANDOFF.md](HANDOFF.md) | Client ownership and service runbooks |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Local setup and production deploy |
-| [AGENTS.md](AGENTS.md) | Notes for coding agents (data boundaries, database, demo mode) |
+| [AGENTS.md](AGENTS.md) | Notes for coding agents |
 | [joca-app/.env.example](joca-app/.env.example) | Frontend environment variables |
 
 ---
