@@ -1,0 +1,128 @@
+// Approval, rejection and e-Transfer rules, run against the throwaway database with only Stripe and Resend faked.
+// Needs `instance.mjs up`. From the repo root:
+//   bun test ./.claude/skills/verify-joca/helpers/approval.test.ts
+import { afterAll, beforeAll, expect, mock, test } from "bun:test";
+import fs from "node:fs";
+import path from "node:path";
+
+const SKILL = path.resolve(import.meta.dir, "..");
+const APP = path.resolve(SKILL, "../../../joca-app");
+const state = JSON.parse(fs.readFileSync(path.join(SKILL, ".run/state.json"), "utf8"));
+if (!/@127\.0\.0\.1:/.test(state.databaseUrl)) throw new Error("local throwaway database only");
+Object.assign(process.env, {
+  DATABASE_URL: state.databaseUrl,
+  STRIPE_SECRET_KEY: "sk_test_verify_dummy",
+  BETTER_AUTH_URL: state.baseURL,
+});
+
+// What the two outside services do on the next call.
+const outside = { stripe: "ok", price: "ok", email: "ok" };
+const sent: string[] = [];
+
+class FakeStripe {
+  customers = {
+    create: async () => {
+      if (outside.stripe === "down") throw new Error("Stripe is down");
+      return { id: `cus_fake_${crypto.randomUUID()}` };
+    },
+    update: async () => ({}),
+  };
+  prices = { list: async () => ({ data: outside.price === "ok" ? [{ id: "price_fake" }] : [] }) };
+  checkout = { sessions: { create: async () => ({ url: "https://checkout.example/fake" }) } };
+}
+mock.module(Bun.resolveSync("stripe", path.join(APP, "src/lib")), () => ({ default: FakeStripe }));
+mock.module(path.join(APP, "src/lib/resend.ts"), () => ({
+  EMAIL_FROM: "staff@example.com",
+  resend: {
+    emails: {
+      // Same shape as the real SDK, which returns errors instead of throwing.
+      send: async ({ to }: { to: string }) => {
+        if (outside.email === "rejected") {
+          return { data: null, error: { name: "validation_error", message: "You can only send testing emails to your own email address" } };
+        }
+        sent.push(to);
+        return { data: { id: "email_fake" }, error: null };
+      },
+    },
+  },
+}));
+
+let prisma: any;
+let approve: (params: { userId: string; planId: string }) => Promise<unknown>;
+let reject: (params: { userId: string }) => Promise<unknown>;
+let confirmEtransfer: (params: { userId: string }) => Promise<unknown>;
+const created: string[] = [];
+
+beforeAll(async () => {
+  prisma = (await import(path.join(APP, "src/lib/prisma.ts"))).default;
+  const rules = await import(path.join(APP, "src/lib/membership-checkout.ts"));
+  approve = rules.approveMembershipApplication;
+  reject = rules.rejectMembershipApplication;
+  confirmEtransfer = rules.confirmEtransferPayment;
+});
+afterAll(async () => {
+  await prisma.subscription.deleteMany({ where: { referenceId: { in: created } } });
+  await prisma.user.deleteMany({ where: { id: { in: created } } });
+});
+
+async function applicant() {
+  const id = crypto.randomUUID();
+  created.push(id);
+  Object.assign(outside, { stripe: "ok", price: "ok", email: "ok" });
+  return prisma.user.create({
+    data: {
+      id, name: "Vera Fyer", firstName: "Vera", lastName: "Fyer", email: `approval-${id}@example.com`,
+      emailVerified: true, phoneNumber: "613-555-0100", requestedPlan: "general-membership",
+      membershipStatus: "pending_approval",
+    },
+  });
+}
+const stored = (id: string) =>
+  prisma.user.findUnique({ where: { id }, select: { membershipStatus: true, approvedPlan: true } });
+const pending = { membershipStatus: "pending_approval", approvedPlan: null };
+const approveIt = (id: string) => approve({ userId: id, planId: "general-membership" });
+
+for (const [name, fault] of [
+  ["Stripe is down", { stripe: "down" }],
+  ["the plan has no Stripe price", { price: "missing" }],
+  ["Resend refuses the email", { email: "rejected" }],
+] as const) {
+  test(`when ${name}, the application stays pending and can be approved again`, async () => {
+    const user = await applicant();
+    Object.assign(outside, fault);
+    await expect(approveIt(user.id)).rejects.toThrow();
+    expect(await stored(user.id)).toEqual(pending);
+
+    Object.assign(outside, { stripe: "ok", price: "ok", email: "ok" });
+    await approveIt(user.id);
+    expect(await stored(user.id)).toEqual({ membershipStatus: "approved", approvedPlan: "general-membership" });
+    expect(sent).toContain(user.email);
+  });
+}
+
+test("a decided application cannot be approved twice", async () => {
+  const user = await applicant();
+  await approveIt(user.id);
+  await expect(approveIt(user.id)).rejects.toThrow("already been decided");
+});
+
+for (const [email, emailSent] of [["ok", true], ["rejected", false]] as const) {
+  test(`rejection stands and reports emailSent=${emailSent}`, async () => {
+    const user = await applicant();
+    outside.email = email;
+    expect(await reject({ userId: user.id })).toEqual({ emailSent });
+    expect(await stored(user.id)).toEqual({ membershipStatus: "rejected", approvedPlan: null });
+  });
+
+  test(`e-Transfer activates the membership and reports emailSent=${emailSent}`, async () => {
+    const user = await applicant();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { membershipStatus: "approved", approvedPlan: "general-membership" },
+    });
+    outside.email = email;
+    expect(await confirmEtransfer({ userId: user.id })).toEqual({ emailSent });
+    const subscription = await prisma.subscription.findUnique({ where: { referenceId: user.id } });
+    expect(subscription?.status).toBe("active");
+  });
+}

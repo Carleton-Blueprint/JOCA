@@ -1,0 +1,34 @@
+# Signup
+
+A visitor registers for a membership and must verify their email before signing in.
+
+## Sub-features
+
+- `REG-1` form creates a pending, unverified user
+- `REG-2` unverified sign-in is refused
+- `REG-3` the emailed link verifies and leads to `/pending`
+- `REG-4` `/pending` says whether the application is in review or rejected
+
+## How to get to it (user POV)
+
+Choose **Sign up** in the header.
+
+## Driving it with Playwright (drive.mjs)
+
+Preconditions: site mode (`instance.mjs up site`). Command: `drive.mjs signup`.
+
+- **Register.** Fill First Name, Last Name, Email, Phone Number, both password fields, pick the **General Membership** radio, click **Create Account**. `/email-verification` shows the heading "Email Verification".
+- **Check the row.** `emailVerified` is false, `membershipStatus` is `pending_approval`, `requestedPlan` is `general-membership`.
+- **Try to sign in.** Fill `/login` and click **Sign In**. You land on `/email-verification` and `/api/auth/get-session` has no user.
+- **Ask again.** Click **Resend Verification Email**. A toast says it failed, not that it was sent.
+
+## Gotchas
+
+- A 403 in the browser console on that sign-in is the expected refusal.
+- The app refuses a fourth sign-up or sign-in until 10 quiet seconds have passed since the last one, however far apart the first three were. `signUp` and `signIn` in `drive.mjs` wait their turn. A 429 in a journey log means a new step skipped the pacing.
+- No email arrives. The Resend key is a dummy, so the send fails. Sign-up and sign-in only log it; the resend button shows an error.
+- `REG-3` and `REG-4` are not in `signup`. `verifiedApplicant(t)` proves the link with one signed by this run's secret, and `applications` proves the rejected card. Whether the mail reaches a person's inbox stays unverified.
+- Approval and payment are in [payment](payment.md).
+- A refused staff notification is not shown to the applicant. `server.log` records it, which `applications` checks.
+- Arriving from a refused sign-in, the verification page greets "Hello ,".
+- Field errors such as "Passwords don't match" are not driven.

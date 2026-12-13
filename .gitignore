@@ -1,4 +1,8 @@
 .playwright-mcp
-.claude
+# Claude Code: keep local settings out, share the verification skill.
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/verify-joca/
 # Removed Strapi CMS; keep any leftover local files out of git
 joca-cms/
