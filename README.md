@@ -7,7 +7,6 @@
 _A vibrant organization celebrating Jamaican culture and strengthening community ties in Ottawa_
 
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![Strapi](https://img.shields.io/badge/Strapi-5-4945FF?style=for-the-badge&logo=strapi)](https://strapi.io/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 [![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?style=for-the-badge&logo=prisma)](https://www.prisma.io/)
 
@@ -32,12 +31,18 @@ We aim to **preserve and share Jamaican heritage** while fostering collaboration
 | Category           | Technology                                                                 |
 | ------------------ | -------------------------------------------------------------------------- |
 | **Frontend**       | Next.js 16 (App Router) • React • TypeScript • Tailwind CSS • shadcn/ui    |
-| **CMS**            | Strapi 5 • GraphQL (server-side `fetch` from Next.js)                      |
-| **Database**       | Supabase (Postgres) • Prisma ORM                                           |
+| **Content**        | Events and elections in Postgres, edited in `joca-app/prisma/seed.ts`      |
+| **Database**       | Neon (Postgres) • Prisma ORM                                               |
 | **Authentication** | Better Auth (email/password, sessions, email verification)                 |
 | **Payments**       | Stripe (subscriptions via `@better-auth/stripe`)                           |
 | **Email**          | Resend                                                                     |
-| **Deployment**     | Vercel (`joca-app`) • Strapi Cloud (`joca-cms`) • Supabase (app database)  |
+| **Deployment**     | Vercel (`joca-app`) • Neon (database)                                      |
+
+---
+
+## Demo mode
+
+This fork runs as a free public demo with sample data. Set `DEMO_MODE=true` on the deployment to show a demo banner and a **Try the demo** button on `/login`. The button signs the visitor in as a paid sample member who can vote. Each demo login resets that member and clears its votes. Leave `DEMO_MODE` unset for the real JOCA site. Setup steps are in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ---
 
@@ -46,7 +51,6 @@ We aim to **preserve and share Jamaican heritage** while fostering collaboration
 ```text
 JOCA/
 ├── joca-app/     # Next.js website
-├── joca-cms/     # Strapi CMS
 └── docs/         # ADRs and deploy guide
 ```
 
@@ -56,9 +60,8 @@ JOCA/
 |-----|---------|
 | [HANDOFF.md](HANDOFF.md) | Client ownership, service runbooks, acceptance checklist |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Local setup and production deploy |
-| [AGENTS.md](AGENTS.md) | Notes for coding agents (Supabase posture, etc.) |
+| [AGENTS.md](AGENTS.md) | Notes for coding agents (data boundaries, database, demo mode) |
 | [joca-app/.env.example](joca-app/.env.example) | Frontend environment variables |
-| [joca-cms/.env.example](joca-cms/.env.example) | CMS environment variables |
 
 ---
 
