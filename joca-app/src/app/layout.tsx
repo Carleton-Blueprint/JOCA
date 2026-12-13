@@ -5,6 +5,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { isDemoMode } from "@/lib/demo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -38,6 +39,14 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
+          {isDemoMode() && (
+            <p
+              role="note"
+              className="w-full bg-primary px-4 py-1 text-center text-xs font-medium text-primary-foreground"
+            >
+              Demo site with sample data. Not the official JOCA website.
+            </p>
+          )}
           <Header />
           {children}
 

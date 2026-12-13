@@ -29,6 +29,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import Loading from "../loading";
 import { AlreadyLoggedIn } from "@/components/AlreadyLoggedIn";
+import { DemoLoginButton } from "./DemoLoginButton";
 
 //handleSubmit validates the form using this schema
 const loginSchema = z.object({
@@ -39,7 +40,13 @@ const loginSchema = z.object({
 // Infers types based on schema so no external type declaration necessary
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export const LoginForm = ({ redirectTo = "/" }: { redirectTo?: string }) => {
+export const LoginForm = ({
+  redirectTo = "/",
+  showDemoLogin,
+}: {
+  redirectTo?: string;
+  showDemoLogin: boolean;
+}) => {
   const router = useRouter();
   const { data: session, isPending } = useSessionReady();
   const [isMounted, setIsMounted] = useState(false);
@@ -174,6 +181,7 @@ export const LoginForm = ({ redirectTo = "/" }: { redirectTo?: string }) => {
                 </Button>
               </form>
             </Form>
+            {showDemoLogin && <DemoLoginButton />}
             <div className="flex justify-center items-center">
               <span className="text-sm text-muted-foreground">
                 Don't have an account?

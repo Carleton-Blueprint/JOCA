@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { stripe } from "@better-auth/stripe";
 import Stripe from "stripe";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { nextCookies } from "better-auth/next-js";
 import { EmailVerificationTemplate } from "@/components/EmailVerificationTemplate";
 import prisma from "@/lib/prisma";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -221,6 +222,8 @@ export const auth = betterAuth({
         },
       },
     }),
+    // Must stay last: applies Set-Cookie from server-side auth.api calls (demo login).
+    nextCookies(),
   ],
   trustedOrigins: [process.env.BETTER_AUTH_URL || "http://localhost:3000"],
 });
