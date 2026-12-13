@@ -304,6 +304,39 @@ export async function createMembershipCheckoutUrl(params: {
   return session.url;
 }
 
+async function sendApprovalEmail(
+  user: { id: string; email: string; name: string; firstName: string },
+  planId: MembershipPlanId,
+  checkoutUrl: string,
+): Promise<void> {
+  if (!resend) {
+    console.warn(
+      `[membership] Resend not configured; skipped approval email for user ${user.id}.`,
+    );
+    return;
+  }
+
+  const etransfer = getEtransferInstructions();
+  // Resend reports failures in the result; it does not throw.
+  const { error } = await resend.emails.send({
+    from: EMAIL_FROM,
+    to: user.email,
+    subject: "Your JOCA membership was approved — complete payment",
+    react: MembershipApprovedTemplate({
+      username: user.firstName || user.name,
+      planLabel: getPlanLabel(planId),
+      checkoutUrl,
+      etransferEmail: etransfer?.email,
+      etransferNotes: etransfer?.notes,
+      etransferSecurityQuestion: etransfer?.securityQuestion,
+      etransferSecurityAnswer: etransfer?.securityAnswer,
+    }),
+  });
+  if (error) {
+    throw new Error(`The approval email did not send: ${error.message}`);
+  }
+}
+
 export async function approveMembershipApplication(params: {
   userId: string;
   planId: string;
@@ -339,35 +372,24 @@ export async function approveMembershipApplication(params: {
     },
   });
 
-  const checkoutUrl = await createMembershipCheckoutUrl({
-    userId: user.id,
-    planId: params.planId,
-  });
-
-  const etransfer = getEtransferInstructions();
-
-  if (resend) {
-    await resend.emails.send({
-      from: EMAIL_FROM,
-      to: user.email,
-      subject: "Your JOCA membership was approved — complete payment",
-      react: MembershipApprovedTemplate({
-        username: user.firstName || user.name,
-        planLabel: getPlanLabel(params.planId),
-        checkoutUrl,
-        etransferEmail: etransfer?.email,
-        etransferNotes: etransfer?.notes,
-        etransferSecurityQuestion: etransfer?.securityQuestion,
-        etransferSecurityAnswer: etransfer?.securityAnswer,
-      }),
+  try {
+    const checkoutUrl = await createMembershipCheckoutUrl({
+      userId: user.id,
+      planId: params.planId,
     });
-  } else {
-    console.warn(
-      `[membership] Resend not configured; skipped approval email for user ${user.id}.`,
-    );
+    await sendApprovalEmail(user, params.planId, checkoutUrl);
+    return { checkoutUrl };
+  } catch (error) {
+    // Undo the decision, otherwise staff can never approve this person again.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        membershipStatus: user.membershipStatus,
+        approvedPlan: user.approvedPlan,
+      },
+    });
+    throw error;
   }
-
-  return { checkoutUrl };
 }
 
 export async function rejectMembershipApplication(params: {

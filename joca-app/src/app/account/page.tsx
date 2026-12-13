@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { EmailNotVerified } from "@/components/EmailNotVerified";
 import { isEmailUnverified } from "@/lib/email-verification";
 import Loading from "../loading";
+import { isDemoMode } from "@/lib/demo";
 
 async function AccountGate() {
   const session = await auth.api.getSession({
@@ -15,7 +16,7 @@ async function AccountGate() {
   if (!session?.user) redirect("/login");
   if (isEmailUnverified(session.user)) return <EmailNotVerified />;
 
-  return <AccountPageComponent />;
+  return <AccountPageComponent demoMode={isDemoMode()} />;
 }
 
 export default function AccountPage() {

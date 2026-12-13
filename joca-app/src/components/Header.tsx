@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSessionReady, signOut, subscription } from "@/lib/auth-client";
 import { useEffect, useState } from "react";
+import { useIsMounted } from "@/lib/use-is-mounted";
+import { MEMBERSHIP_CHANGED } from "@/lib/membership-events";
 import { useRouter } from "next/navigation";
 import {
   User,
@@ -43,19 +45,17 @@ const EMPTY_STATE: MembershipState = {
 
 const Header = () => {
   const { data: session, isPending } = useSessionReady();
-  const [isMounted, setIsMounted] = useState(false);
+  const isMounted = useIsMounted();
   const [membership, setMembership] = useState<MembershipState>(EMPTY_STATE);
   const router = useRouter();
 
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  const userId = session?.user?.id;
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadMembership() {
-      if (!session?.user) {
+      if (!userId) {
         if (!cancelled) setMembership(EMPTY_STATE);
         return;
       }
@@ -83,10 +83,12 @@ const Header = () => {
     }
 
     void loadMembership();
+    window.addEventListener(MEMBERSHIP_CHANGED, loadMembership);
     return () => {
       cancelled = true;
+      window.removeEventListener(MEMBERSHIP_CHANGED, loadMembership);
     };
-  }, [session?.user?.id]);
+  }, [userId]);
 
   const openBillingPortal = async () => {
     await subscription.billingPortal(

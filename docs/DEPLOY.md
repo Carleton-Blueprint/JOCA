@@ -64,7 +64,7 @@ The site caches the events and elections lists for about an hour (`cacheLife("ho
    - Set `BETTER_AUTH_SECRET` (random 32+ bytes).
    - Keep `BETTER_AUTH_URL` and `NEXT_PUBLIC_BETTER_AUTH_URL` as `http://localhost:3000`.
    - Use Stripe **test** keys.
-   - Set `DEMO_MODE=true` to try the demo login locally.
+   - Set `DEMO_MODE=true` to try the demo login locally. It also turns sign-up and password sign-in off, so leave it unset to work on those.
 
 3. Optional local shortcuts:
 
@@ -136,7 +136,7 @@ The demo uses the same app with `DEMO_MODE=true` and sample content. Set these v
 | `DEMO_MODE` | `true` |
 | `STRIPE_SECRET_KEY` | A Stripe test key. The demo never charges, but the app does not start without a value. |
 | `STRIPE_WEBHOOK_SECRET` | Any non-empty value. The production build fails without one. |
-| `RESEND_API_KEY` | A Resend key, so real sign-ups receive verification emails. The app does not start without a value. |
+| `RESEND_API_KEY` | Any Resend key. The demo sends no email, but the app does not start without a value. |
 | `JOCA_APPROVALS_EMAIL` | Optional. Inbox for new membership applications. |
 
 The banner is rendered at build time. Redeploy after you change `DEMO_MODE`.

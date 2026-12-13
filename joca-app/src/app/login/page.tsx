@@ -26,7 +26,7 @@ async function LoginGate({
 
   if (session?.user) redirect(afterLogin);
 
-  return <LoginForm redirectTo={afterLogin} showDemoLogin={isDemoMode()} />;
+  return <LoginForm redirectTo={afterLogin} demoMode={isDemoMode()} />;
 }
 
 export default function LoginPage({

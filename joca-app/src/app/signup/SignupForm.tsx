@@ -26,10 +26,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 import { toast } from "sonner";
 import { signUp } from "@/lib/auth-client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useIsMounted } from "@/lib/use-is-mounted";
 import { useRouter } from "next/navigation";
 import { useSessionReady } from "@/lib/auth-client";
 import Loading from "../loading";
+import { DemoFormNotice } from "@/components/DemoFormNotice";
 import { AlreadyLoggedIn } from "@/components/AlreadyLoggedIn";
 import {
   MEMBERSHIP_PLANS,
@@ -73,13 +75,11 @@ const signupSchema = z
 
 type SignupFormValues = z.infer<typeof signupSchema>;
 
-export const SignupForm = () => {
+export const SignupForm = ({ demoMode }: { demoMode: boolean }) => {
   const { data: session, isPending } = useSessionReady();
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => setIsMounted(true), []);
+  const isMounted = useIsMounted();
 
   const router = useRouter();
 
@@ -129,7 +129,7 @@ export const SignupForm = () => {
             );
           }
         },
-        onError: (ctx: any) => {
+        onError: (ctx) => {
           setIsLoading(false);
           setError(ctx?.error?.message || "Signup failed");
         },
@@ -297,10 +297,20 @@ export const SignupForm = () => {
                   </div>
                 </div>
 
+                {demoMode && (
+                  <DemoFormNotice>
+                    Sign-up is turned off in this demo, so nothing you type here
+                    is sent.{" "}
+                    <Link href="/login" className="underline underline-offset-2">
+                      Try the demo
+                    </Link>{" "}
+                    instead.
+                  </DemoFormNotice>
+                )}
                 <Button
                   type="submit"
                   className="w-full hover:cursor-pointer"
-                  disabled={isLoading}
+                  disabled={isLoading || demoMode}
                 >
                   {isLoading ? "Signing up..." : "Create Account"}
                 </Button>

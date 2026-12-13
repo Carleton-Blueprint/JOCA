@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useState } from "react";
 import { createAuthClient } from "better-auth/react";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import { stripeClient } from "@better-auth/stripe/client";
@@ -31,7 +31,7 @@ export const {
 // Prevents loader flickers when the session re-validates on window focus.
 export function useSessionReady() {
   const session = useSession();
-  const initialized = useRef(false);
-  if (!session.isPending) initialized.current = true;
-  return { ...session, isPending: !initialized.current };
+  const [initialized, setInitialized] = useState(!session.isPending);
+  if (!initialized && !session.isPending) setInitialized(true);
+  return { ...session, isPending: !initialized && session.isPending };
 }

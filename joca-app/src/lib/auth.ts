@@ -11,6 +11,7 @@ import { EMAIL_FROM, resend } from "@/lib/resend";
 import { notifyJocaOfMembershipApplication } from "@/lib/membership-notify";
 import { MEMBERSHIP_STATUS } from "@/lib/membership-plans";
 import { isEmailVerificationSkipped } from "@/lib/email-verification";
+import { isDemoMode } from "@/lib/demo";
 import { cleanupUserExternalData } from "@/lib/delete-user-account";
 import { recoverEtransferAfterStripeCheckout } from "@/lib/membership-checkout";
 
@@ -89,6 +90,17 @@ export const auth = betterAuth({
         });
       }
 
+      // The public demo takes no personal details. Its forms disable their buttons;
+      // this refuses the same requests when they are sent directly.
+      if (
+        isDemoMode() &&
+        (ctx.path === "/sign-up/email" || ctx.path === "/update-user")
+      ) {
+        throw new APIError("FORBIDDEN", {
+          message: "This is turned off in the demo.",
+        });
+      }
+
       if (ctx.path === "/sign-up/email") {
         const body = ctx.body as { email?: string } | undefined;
         const email = body?.email;
@@ -158,7 +170,7 @@ export const auth = betterAuth({
             url,
           }),
         });
-      } catch (error) {
+      } catch {
         throw new Error("Failed to send verification email");
       }
     },

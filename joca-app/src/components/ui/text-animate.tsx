@@ -1,6 +1,6 @@
 "use client"
 
-import { ElementType, memo } from "react"
+import { memo } from "react"
 import { AnimatePresence, motion, MotionProps, Variants } from "motion/react"
 
 import { cn } from "@/lib/utils"
@@ -46,7 +46,7 @@ interface TextAnimateProps extends MotionProps {
   /**
    * The element type to render
    */
-  as?: ElementType
+  as?: "div" | "h1" | "h2" | "h3" | "p" | "span"
   /**
    * How to split the text ("text", "word", "character")
    */
@@ -317,7 +317,7 @@ const TextAnimateBase = ({
   accessible = true,
   ...props
 }: TextAnimateProps) => {
-  const MotionComponent = motion.create(Component)
+  const MotionComponent = motion[Component]
 
   let segments: string[] = []
   switch (by) {

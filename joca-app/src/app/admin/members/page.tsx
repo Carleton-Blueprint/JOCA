@@ -109,7 +109,7 @@ export default function AdminMembersPage({
         <h1 className="text-3xl font-bold">Members</h1>
         <p className="text-muted-foreground">
           Find members and permanently delete accounts (Stripe and app data).
-          Prefer this over deleting rows in Supabase.
+          Prefer this over deleting rows in the database.
         </p>
         <p className="text-sm text-muted-foreground">
           <Link
