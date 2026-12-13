@@ -160,18 +160,19 @@ export const auth = betterAuth({
           "Resend client not configured. Email verification is disabled.",
         );
       }
-      try {
-        await resend.emails.send({
-          from: EMAIL_FROM,
-          to: user.email,
-          subject: "Verify your email",
-          react: EmailVerificationTemplate({
-            username: user.name,
-            url,
-          }),
-        });
-      } catch {
-        throw new Error("Failed to send verification email");
+      // Resend reports a refused email in the result; it does not throw.
+      // Better Auth passes this on to the resend button and only logs it on sign-up and sign-in.
+      const { error } = await resend.emails.send({
+        from: EMAIL_FROM,
+        to: user.email,
+        subject: "Verify your email",
+        react: EmailVerificationTemplate({
+          username: user.name,
+          url,
+        }),
+      });
+      if (error) {
+        throw new Error(`Failed to send verification email: ${error.message}`);
       }
     },
     sendOnSignUp: process.env.NEXT_PUBLIC_SKIP_EMAIL_VERIFICATION !== "true",
