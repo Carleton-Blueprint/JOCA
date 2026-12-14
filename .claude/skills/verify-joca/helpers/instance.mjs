@@ -141,7 +141,8 @@ async function up() {
   const state = { mode, appPort: APP_PORT, dbPort: DB_PORT, baseURL: `http://localhost:${APP_PORT}` };
   writeState(state);
   const nextEnv = path.join(APP, "next-env.d.ts");
-  const nextEnvBefore = fs.readFileSync(nextEnv);
+  // Gitignored, so a fresh checkout has none until `next build` writes it.
+  const nextEnvBefore = fs.existsSync(nextEnv) ? fs.readFileSync(nextEnv) : null;
   try {
     // Kept in state so a journey can sign the same verification link the app would email.
     state.authSecret = randomBytes(32).toString("hex");
@@ -192,7 +193,7 @@ async function up() {
     await down();
     throw error;
   } finally {
-    fs.writeFileSync(nextEnv, nextEnvBefore);
+    if (nextEnvBefore) fs.writeFileSync(nextEnv, nextEnvBefore);
   }
 }
 
