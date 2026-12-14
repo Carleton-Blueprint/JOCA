@@ -1,3 +1,6 @@
+/** Carries the password that confirms an email verification link. */
+export const VERIFICATION_PASSWORD_HEADER = "x-verification-password";
+
 export const SESSION_FRESH_AGE_SECONDS = 60 * 60 * 2; // 2 hours
 
 /** Human-readable label for dialog copy (e.g. "2 hours", "5 seconds"). */

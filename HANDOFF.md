@@ -113,7 +113,7 @@ https://<YOUR_DOMAIN>/api/auth/stripe/webhook
 
 **Membership approval flow**
 
-1. Member signs up (suggests a plan) and verifies email.
+1. Member signs up (suggests a plan) and verifies email. The emailed link asks for the sign-up password, because anyone can sign up with an address they do not own.
 2. App emails `JOCA_APPROVALS_EMAIL` with applicant details + a signed review link (`/admin/approve-membership?token=…`, 7 day expiry).
 3. Staff pick/override the plan and **Approve** → app creates a Stripe Checkout Session and Resend-emails the member with card payment + (optional) Interac e-Transfer instructions. **Reject** notifies the member and blocks payment.
 4. **Card path:** member pays via Stripe → Better Auth Stripe webhooks activate `Subscription` → Elections unlock; **Manage membership** (Customer Portal) appears when a Stripe subscription id exists.

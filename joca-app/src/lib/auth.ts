@@ -14,6 +14,7 @@ import { isEmailVerificationSkipped } from "@/lib/email-verification";
 import { isDemoMode } from "@/lib/demo";
 import { cleanupUserExternalData } from "@/lib/delete-user-account";
 import { recoverEtransferAfterStripeCheckout } from "@/lib/membership-checkout";
+import { requireSignupPassword } from "@/lib/require-signup-password";
 
 const stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -171,6 +172,9 @@ export const auth = betterAuth({
     sendOnSignIn: process.env.NEXT_PUBLIC_SKIP_EMAIL_VERIFICATION !== "true",
     autoSignInAfterVerification: true,
     expiresIn: 3600,
+    beforeEmailVerification: async (user: { id: string }, request?: Request) => {
+      await requireSignupPassword(user.id, request);
+    },
     afterEmailVerification: async (user: { id: string }) => {
       await notifyJocaOfMembershipApplication(user.id);
     },

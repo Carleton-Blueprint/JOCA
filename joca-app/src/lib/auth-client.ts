@@ -19,6 +19,7 @@ export const {
   signUp,
   signOut,
   sendVerificationEmail,
+  verifyEmail,
   updateUser,
   changePassword,
   deleteUser,
