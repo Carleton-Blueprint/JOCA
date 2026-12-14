@@ -356,6 +356,34 @@ async function sendNotice(
   return false;
 }
 
+/**
+ * Removes what a failed approval left behind: its Subscription row and Checkout
+ * Session. The Stripe customer stays, because the next attempt reuses it.
+ */
+async function undoApprovalCheckout(
+  userId: string,
+  previous: Awaited<ReturnType<typeof prisma.subscription.findUnique>>,
+): Promise<void> {
+  if (previous) {
+    await prisma.subscription.update({
+      where: { id: previous.id },
+      data: previous,
+    });
+  } else {
+    await prisma.subscription.deleteMany({
+      where: { referenceId: userId, status: "incomplete" },
+    });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { stripeCustomerId: true },
+  });
+  if (user?.stripeCustomerId) {
+    await expireOpenCheckoutSessions(user.stripeCustomerId);
+  }
+}
+
 export async function approveMembershipApplication(params: {
   userId: string;
   planId: string;
@@ -383,6 +411,10 @@ export async function approveMembershipApplication(params: {
     throw new Error("User already has an active membership");
   }
 
+  const previousSubscription = await prisma.subscription.findUnique({
+    where: { referenceId: user.id },
+  });
+
   await prisma.user.update({
     where: { id: user.id },
     data: {
@@ -407,6 +439,13 @@ export async function approveMembershipApplication(params: {
         approvedPlan: user.approvedPlan,
       },
     });
+    // A failed cleanup must not replace the error staff need to see.
+    await undoApprovalCheckout(user.id, previousSubscription).catch((cleanup) =>
+      console.error(
+        `[membership] Could not clean up after a failed approval of ${user.id}:`,
+        cleanup,
+      ),
+    );
     throw error;
   }
 }

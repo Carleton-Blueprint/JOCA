@@ -18,6 +18,7 @@ Object.assign(process.env, {
 // What the two outside services do on the next call.
 const outside = { stripe: "ok", price: "ok", email: "ok" };
 const sent: string[] = [];
+const checkouts: { id: string; customer: string; status: "open" | "expired" }[] = [];
 
 class FakeStripe {
   customers = {
@@ -28,7 +29,20 @@ class FakeStripe {
     update: async () => ({}),
   };
   prices = { list: async () => ({ data: outside.price === "ok" ? [{ id: "price_fake" }] : [] }) };
-  checkout = { sessions: { create: async () => ({ url: "https://checkout.example/fake" }) } };
+  checkout = {
+    sessions: {
+      create: async ({ customer }: { customer: string }) => {
+        checkouts.push({ id: `cs_fake_${crypto.randomUUID()}`, customer, status: "open" });
+        return { url: "https://checkout.example/fake" };
+      },
+      list: async (query: { customer: string; status: string }) => ({
+        data: checkouts.filter((s) => s.customer === query.customer && s.status === query.status),
+      }),
+      expire: async (id: string) => {
+        checkouts.find((s) => s.id === id)!.status = "expired";
+      },
+    },
+  };
 }
 mock.module(Bun.resolveSync("stripe", path.join(APP, "src/lib")), () => ({ default: FakeStripe }));
 mock.module(path.join(APP, "src/lib/resend.ts"), () => ({
@@ -99,6 +113,35 @@ for (const [name, fault] of [
     expect(sent).toContain(user.email);
   });
 }
+
+const openCheckouts = async (userId: string) => {
+  const { stripeCustomerId } = await prisma.user.findUnique({ where: { id: userId } });
+  return checkouts.filter((s) => s.customer === stripeCustomerId && s.status === "open");
+};
+const subscriptionOf = (userId: string) => prisma.subscription.findUnique({ where: { referenceId: userId } });
+
+test("a failed approval leaves no checkout or subscription behind", async () => {
+  const user = await applicant();
+  outside.email = "rejected";
+  await expect(approveIt(user.id)).rejects.toThrow("did not send");
+  expect(await openCheckouts(user.id)).toEqual([]);
+  expect(await subscriptionOf(user.id)).toBeNull();
+});
+
+test("a failed approval puts an earlier subscription back", async () => {
+  const user = await applicant();
+  const earlier = await prisma.subscription.create({
+    data: {
+      id: crypto.randomUUID(), referenceId: user.id, plan: "senior-membership", status: "canceled",
+      stripeSubscriptionId: "sub_fake_old", billingInterval: "year",
+    },
+  });
+  outside.email = "rejected";
+  await expect(approveIt(user.id)).rejects.toThrow("did not send");
+  const { updatedAt: _, ...after } = await subscriptionOf(user.id);
+  const { updatedAt: __, ...before } = earlier;
+  expect(after).toEqual({ ...before, stripeCustomerId: after.stripeCustomerId });
+});
 
 test("a decided application cannot be approved twice", async () => {
   const user = await applicant();
