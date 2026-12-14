@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { formatDateTime } from "@/lib/utils";
 import { isJocaAdminEmail } from "@/lib/joca-admin";
 import { MEMBERSHIP_STATUS } from "@/lib/membership-plans";
 import { getEtransferInstructions } from "@/lib/membership-etransfer";
@@ -57,7 +58,7 @@ async function ApplicationsList() {
       requestedPlan: user.requestedPlan,
       approvedPlan: user.approvedPlan,
       membershipStatus: user.membershipStatus,
-      createdAt: user.createdAt.toISOString(),
+      createdAtLabel: formatDateTime(user.createdAt),
       hasActiveSubscription: activeUserIds.has(user.id),
     }));
 

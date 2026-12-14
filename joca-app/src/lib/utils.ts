@@ -28,6 +28,18 @@ export function parseLocalDate(date: string): Date {
 /** Inclusive calendar-day voting window in America/Toronto (not server/browser TZ). */
 const VOTING_TIMEZONE = "America/Toronto";
 
+/**
+ * A moment in Ottawa time. Call it on the server and pass the string down:
+ * a browser formats with its own locale and timezone, which breaks hydration.
+ */
+export function formatDateTime(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Toronto",
+  }).format(date);
+}
+
 /** YYYY-MM-DD for `date` in `timeZone` (lexicographically comparable). */
 function calendarDateInTimeZone(
   date: Date,

@@ -37,7 +37,7 @@ export type MemberCardData = {
   requestedPlan: string | null;
   approvedPlan: string | null;
   membershipStatus: string;
-  createdAt: string;
+  createdAtLabel: string;
   subscriptionStatus: string | null;
   isStaffAdmin: boolean;
 };
@@ -61,7 +61,7 @@ export function MemberCard({
       <CardHeader>
         <CardTitle className="text-lg">{memberName}</CardTitle>
         <CardDescription>
-          Joined {new Date(member.createdAt).toLocaleString()}
+          Joined {member.createdAtLabel}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">

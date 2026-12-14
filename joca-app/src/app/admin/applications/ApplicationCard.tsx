@@ -56,7 +56,7 @@ type ApplicationCardData = {
   requestedPlan: string | null;
   approvedPlan: string | null;
   membershipStatus: string;
-  createdAt: string;
+  createdAtLabel: string;
   hasActiveSubscription: boolean;
 };
 
@@ -123,7 +123,7 @@ export function ApplicationCard({
           {applicant.firstName} {applicant.lastName}
         </CardTitle>
         <CardDescription>
-          Applied {new Date(applicant.createdAt).toLocaleString()}
+          Applied {applicant.createdAtLabel}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4 text-sm">

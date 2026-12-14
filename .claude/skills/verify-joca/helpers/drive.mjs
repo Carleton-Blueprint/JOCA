@@ -456,6 +456,36 @@ const journeys = {
     }
   },
 
+  // Staff cards are client components that the server renders first, so both must format a date alike.
+  async "admin-dates"(t) {
+    const { page } = t;
+    await verifiedApplicant(t);
+    await staffSignIn(t);
+    const storageState = await page.context().storageState();
+    for (const route of ["applications", "members"]) {
+      const shown = new Set();
+      for (const [locale, timezoneId] of [["en-US", "America/Toronto"], ["en-CA", "Asia/Tokyo"], ["fr-CA", "UTC"]]) {
+        const context = await browser.newContext({ storageState, locale, timezoneId, viewport: { width: 1280, height: 900 } });
+        const other = await context.newPage();
+        const errors = [];
+        other.on("pageerror", (error) => errors.push(error.message));
+        other.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+        await other.goto(`${BASE}/admin/${route}`);
+        const line = other.getByText(/^(Applied|Joined) /).first();
+        await expect(line).toBeVisible();
+        await other.waitForTimeout(1500);
+        await other.screenshot({ path: path.join(t.dir, `${route}-${locale}.png`) });
+        const text = await line.innerText();
+        shown.add(text);
+        t.note(`- ${route} in ${locale} ${timezoneId}: ${text}`);
+        for (const error of errors) t.note(`- error: ${error.slice(0, 200)}`);
+        await t.soft(`${route} ${locale} ${timezoneId}: no hydration error`, async () => expect(errors).toEqual([]));
+        await context.close();
+      }
+      await t.soft(`${route}: every browser shows the same date`, async () => expect([...shown]).toHaveLength(1));
+    }
+  },
+
   async "vote-stale-ballot"(t) {
     const { page } = t;
     await demoLogin(t);
@@ -892,6 +922,7 @@ const MODES = {
   events: ["demo", "site"],
   signup: ["site"],
   "signup-takeover": ["site"],
+  "admin-dates": ["site"],
   "payment-pending": ["site"], "signup-again": ["site"],
   "login-redirect": ["site"],
   "staff-admin": ["site"],
