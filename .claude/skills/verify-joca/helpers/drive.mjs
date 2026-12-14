@@ -511,6 +511,31 @@ const journeys = {
     }
   },
 
+  async "security-headers"(t) {
+    const expected = {
+      "x-frame-options": "DENY",
+      "content-security-policy": "frame-ancestors 'none'",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+    };
+    for (const route of ["/", "/login", "/events", "/api/auth/get-session", "/joca1.jpg"]) {
+      await t.soft(`${route} sends the security headers`, async () => {
+        const response = await fetch(`${BASE}${route}`);
+        const sent = Object.fromEntries(Object.keys(expected).map((name) => [name, response.headers.get(name)]));
+        t.note(`- ${route}: HTTP ${response.status} ${JSON.stringify(sent)}`);
+        expect(sent).toEqual(expected);
+      });
+    }
+    await t.soft("another site cannot frame the sign-in page", async () => {
+      // A second origin: the same server under its IP address.
+      await t.page.goto(BASE.replace("localhost", "127.0.0.1"));
+      await t.page.setContent(`<iframe src="${BASE}/login" width="800" height="600"></iframe>`);
+      await t.page.waitForTimeout(1500);
+      await expect(t.page.frameLocator("iframe").getByRole("button", { name: "Try the demo" })).toHaveCount(0);
+      await t.page.screenshot({ path: path.join(t.dir, "framed.png") });
+    });
+  },
+
   async "vote-stale-ballot"(t) {
     const { page } = t;
     await demoLogin(t);
@@ -948,6 +973,7 @@ const MODES = {
   signup: ["site"],
   "signup-takeover": ["site"],
   "admin-dates": ["site"],
+  "security-headers": ["demo"],
   "payment-pending": ["site"], "signup-again": ["site"],
   "login-redirect": ["site"],
   "staff-admin": ["site"],
