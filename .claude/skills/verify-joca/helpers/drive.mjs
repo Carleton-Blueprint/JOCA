@@ -234,6 +234,31 @@ const journeys = {
       expect(await post("/api/auth/delete-user", {})).toBe(403);
       expect(await t.sql("demo rows", `select count(*)::int n from "user" where email='demo@example.com'`)).toEqual([{ n: 1 }]);
     });
+    // Everyone who tries the demo is signed in as the same member.
+    const context = await browser.newContext({ userAgent: "another-visitor" });
+    await demoLogin({ page: await context.newPage(), step: (_, action) => action() });
+    const sessions = async () => (await t.sql("sessions", `select count(*)::int n from session`))[0].n;
+    await t.soft("a visitor cannot see the other visitors", async () => {
+      const list = await page.evaluate(async () => {
+        const response = await fetch("/api/auth/list-sessions");
+        return { status: response.status, body: await response.text() };
+      });
+      t.note(`- list-sessions: HTTP ${list.status}, shows the other visitor's browser: ${list.body.includes("another-visitor")}`);
+      expect(list.status).toBe(403);
+    });
+    await t.soft("a visitor cannot sign the others out", async () => {
+      const before = await sessions();
+      for (const route of ["revoke-other-sessions", "revoke-sessions"]) {
+        const status = await post(`/api/auth/${route}`, {});
+        t.note(`- ${route}: HTTP ${status}, sessions ${before} before and ${await sessions()} after`);
+        expect(status).toBe(403);
+      }
+      expect(await sessions()).toBe(before);
+    });
+    await context.close();
+    await t.step("sign out", async () => {
+      expect(await post("/api/auth/sign-out", {})).toBe(200);
+    });
   },
 
   async applications(t) {

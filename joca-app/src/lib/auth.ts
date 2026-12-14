@@ -24,6 +24,14 @@ if (!isDev && !process.env.STRIPE_WEBHOOK_SECRET) {
   throw new Error("STRIPE_WEBHOOK_SECRET environment variable is not set.");
 }
 
+/** The only auth endpoints the demo needs. Anything else is refused there. */
+const DEMO_AUTH_PATHS = new Set([
+  "/get-session",
+  "/sign-in/email",
+  "/sign-out",
+  "/stripe/webhook",
+]);
+
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
   secret: process.env.BETTER_AUTH_SECRET!,
@@ -91,14 +99,9 @@ export const auth = betterAuth({
         });
       }
 
-      // The public demo takes no personal details. Its forms disable their buttons;
-      // this refuses the same requests when they are sent directly.
-      if (
-        isDemoMode() &&
-        (ctx.path === "/sign-up/email" ||
-          ctx.path === "/update-user" ||
-          ctx.path === "/delete-user")
-      ) {
+      // Everyone on the public demo shares one account and it takes no personal
+      // details, so anything that changes the account or reveals its sessions is off.
+      if (isDemoMode() && !DEMO_AUTH_PATHS.has(ctx.path)) {
         throw new APIError("FORBIDDEN", {
           message: "This is turned off in the demo.",
         });
