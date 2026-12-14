@@ -239,18 +239,19 @@ export async function createMembershipCheckoutUrl(params: {
     throw new Error("Email must be verified before checkout.");
   }
 
-  const planId = user.approvedPlan;
-  const customerId = await ensureStripeCustomer(user);
-  await setStripeEtransferActiveFlag(customerId, false);
-  const priceId = await resolvePriceId(planId);
-
   const existing = await prisma.subscription.findUnique({
     where: { referenceId: user.id },
   });
 
+  // Refuse before touching Stripe: this member may have just paid by e-Transfer.
   if (existing?.status === "active") {
     throw new Error("User already has an active subscription");
   }
+
+  const planId = user.approvedPlan;
+  const customerId = await ensureStripeCustomer(user);
+  await setStripeEtransferActiveFlag(customerId, false);
+  const priceId = await resolvePriceId(planId);
 
   let subscriptionId: string;
   if (existing) {

@@ -22,13 +22,20 @@ const checkouts: { id: string; customer: string; status: "open" | "expired" }[] 
 // Customers Stripe already holds an active subscription for.
 const paidCustomers = new Set<string>();
 
+// Every customer the app creates or changes in Stripe.
+const customerWrites: string[] = [];
+
 class FakeStripe {
   customers = {
     create: async () => {
       if (outside.stripe === "down") throw new Error("Stripe is down");
+      customerWrites.push("create");
       return { id: `cus_fake_${crypto.randomUUID()}` };
     },
-    update: async () => ({}),
+    update: async () => {
+      customerWrites.push("update");
+      return {};
+    },
   };
   // Like the SDK's list: awaitable, and async iterable.
   subscriptions = {
@@ -81,6 +88,7 @@ let reject: (params: { userId: string }) => Promise<unknown>;
 let confirmEtransfer: (params: { userId: string }) => Promise<unknown>;
 let reopen: (params: { userId: string }) => Promise<unknown>;
 let changePlan: (params: { userId: string; planId: string }) => Promise<unknown>;
+let checkout: (params: { userId: string }) => Promise<unknown>;
 const created: string[] = [];
 
 beforeAll(async () => {
@@ -91,6 +99,7 @@ beforeAll(async () => {
   confirmEtransfer = rules.confirmEtransferPayment;
   reopen = rules.reopenMembershipApplication;
   changePlan = rules.changeApprovedPlan;
+  checkout = rules.createMembershipCheckoutUrl;
 });
 afterAll(async () => {
   await prisma.subscription.deleteMany({ where: { referenceId: { in: created } } });
@@ -202,6 +211,25 @@ test("the plan cannot be changed once the member has paid", async () => {
   await confirmEtransfer({ userId: user.id });
   await expect(toFamily(user.id)).rejects.toThrow("active membership");
 });
+
+// Staff can record an e-Transfer while the member still has /payment open.
+for (const stripeCustomerId of [null, "cus_fake_etransfer"]) {
+  test(`a paid member (${stripeCustomerId ? "with" : "without"} a Stripe customer) cannot start checkout, and Stripe is untouched`, async () => {
+    const user = await applicant();
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { membershipStatus: "approved", approvedPlan: "general-membership", stripeCustomerId },
+    });
+    await prisma.subscription.create({
+      data: { id: crypto.randomUUID(), referenceId: user.id, plan: "general-membership", status: "active" },
+    });
+    customerWrites.length = 0;
+
+    await expect(checkout({ userId: user.id })).rejects.toThrow("already has an active subscription");
+    expect(customerWrites).toEqual([]);
+    expect((await prisma.user.findUnique({ where: { id: user.id } })).stripeCustomerId).toBe(stripeCustomerId);
+  });
+}
 
 test("a decided application cannot be approved twice", async () => {
   const user = await applicant();
