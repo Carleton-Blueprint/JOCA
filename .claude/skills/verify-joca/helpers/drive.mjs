@@ -579,6 +579,32 @@ const journeys = {
       expect((await rows())[0]).toMatchObject({ id: approved.id, subscription: "active" }));
   },
 
+  async "payment-pending"(t) {
+    const { page } = t;
+    const email = await verifiedApplicant(t);
+    await signIn(t, email);
+    const success = page.getByText("Payment Successful!");
+    const [{ id }] = await t.sql("member", `select id from "user" where email=$1`, [email]);
+    await t.step("open /payment/success before any webhook", async () => {
+      await page.goto(`${BASE}/payment/success`);
+      await expect(page.getByText("Payment Pending")).toBeVisible();
+    });
+    await t.soft("the member is not asked to pay again", () =>
+      expect(page.getByRole("link", { name: "Try Again" })).toHaveCount(0));
+    // Only Stripe's webhook can activate a card payment, so the throwaway database is told instead.
+    await db.query(`insert into subscription (id, plan, "referenceId", status, "updatedAt")
+      values ($1, 'general-membership', $2, 'active', now())`, [`sub-${id}`, id]);
+    t.note("- precondition written to the throwaway database: subscription activated, as the webhook would");
+    await t.soft("the page updates without a reload", () =>
+      t.step("wait without reloading", () => expect(success).toBeVisible({ timeout: 15_000 })));
+    await db.query(`delete from subscription where "referenceId"=$1`, [id]);
+    await t.soft("it stops checking and says not to pay twice", async () => {
+      await page.reload();
+      await expect(page.getByText("do not pay again")).toBeVisible({ timeout: 45_000 });
+      await t.step("after the checks run out", async () => {});
+    });
+  },
+
   async signup(t) {
     const { page } = t;
     const email = `verify-${Date.now()}@example.com`;
@@ -730,10 +756,11 @@ journeys.membership = async (t) => {
     });
     await t.check("the webhook is accepted and the subscription is active",
       response.status === 200 && (await stored()).status === "active");
-    await t.step("reload the success page", async () => {
-      await page.reload();
-      await expect(page.getByText("Payment Successful!")).toBeVisible();
+    await t.soft("the success page updates on its own once the webhook lands", async () => {
+      await t.step("wait without reloading", () =>
+        expect(page.getByText("Payment Successful!")).toBeVisible({ timeout: 15_000 }));
     });
+    await page.reload();
     await t.soft("/payment and /pending now lead to the success page", async () => {
       for (const route of ["/payment", "/pending"]) {
         await page.goto(`${BASE}${route}`);
@@ -763,7 +790,8 @@ const MODES = {
   "date-hydration": ["demo", "site"],
   elections: ["demo"],
   events: ["demo", "site"],
-  signup: ["site"], "signup-again": ["site"],
+  signup: ["site"],
+  "payment-pending": ["site"], "signup-again": ["site"],
   "login-redirect": ["site"],
   "staff-admin": ["site"],
   applications: ["site"],

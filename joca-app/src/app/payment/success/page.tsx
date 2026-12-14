@@ -15,6 +15,7 @@ import { NotLoggedIn } from "@/components/NotLoggedIn";
 import { EmailNotVerified } from "@/components/EmailNotVerified";
 import { isEmailUnverified } from "@/lib/email-verification";
 import Loading from "../../loading";
+import { AwaitConfirmation } from "./AwaitConfirmation";
 
 async function PaymentSuccessContent() {
   const authSession = await auth.api.getSession({ headers: await headers() });
@@ -60,16 +61,12 @@ async function PaymentSuccessContent() {
             </>
           ) : (
             <>
-              <p className="text-sm text-muted-foreground">
-                Your payment could not be confirmed yet. If you paid, your
-                membership status will be updated shortly. If this persists,
-                please contact support.
-              </p>
+              <AwaitConfirmation />
               <p className="text-xs text-muted-foreground">
-                If you did not pay, please go here to try again:
-                <Button asChild variant="outline" className="ml-2">
-                  <Link href="/payment">Try Again</Link>
-                </Button>
+                Left checkout without paying?{" "}
+                <Link href="/payment" className="underline underline-offset-2">
+                  Return to payment
+                </Link>
               </p>
               <Button asChild>
                 <Link href="/">Go to Home</Link>
