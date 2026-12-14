@@ -75,6 +75,14 @@ bun test ./.claude/skills/verify-joca/helpers/approval.test.ts
 
 Run it with the instance up after touching `lib/membership-checkout.ts`. It runs the real approval code against the throwaway database with only Stripe and Resend faked, so it covers Stripe and Resend failures that no real run can force. Its fakes return errors the way the real SDKs do: Resend returns `{ error }` and does not throw.
 
+### Seed test
+
+```bash
+bun test ./.claude/skills/verify-joca/helpers/seed.test.ts
+```
+
+Run it with the instance up after touching `prisma/seed.ts`. It reseeds the throwaway database and checks that stored ballots survive.
+
 ## Evidence
 
 Everything lands in `.claude/skills/verify-joca/evidence/<timestamp>-<commit>-<mode>/`:

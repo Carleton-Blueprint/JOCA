@@ -1,6 +1,7 @@
 /*
  * Sample events and elections for the demo. Rerunnable: every row has a fixed
  * id and is upserted, so running it again converges to this file's content.
+ * The exception is a removed candidate who has votes: it stays, with a warning.
  * Edit this file and rerun `bunx prisma db seed` to change site content.
  */
 import prisma from "../src/lib/prisma";
@@ -137,10 +138,21 @@ async function main() {
       create: { id, ...data },
       update: data,
     });
-    // The ballot is exactly the seeded candidates (drops any removed from this file).
+    // Drop candidates removed from this file, but only those nobody voted for:
+    // deleting a candidate cascades to every ballot cast for them.
+    const removed = { electionId: id, id: { notIn: candidates.map((c) => c.id) } };
     await prisma.candidate.deleteMany({
-      where: { electionId: id, id: { notIn: candidates.map((c) => c.id) } },
+      where: { ...removed, votes: { none: {} } },
     });
+    const kept = await prisma.candidate.findMany({
+      where: removed,
+      select: { id: true, name: true, _count: { select: { votes: true } } },
+    });
+    for (const candidate of kept) {
+      console.warn(
+        `Kept "${candidate.name}" (${candidate.id}) on the ballot for "${fields.title}": removing them would delete ${candidate._count.votes} vote(s).`,
+      );
+    }
     for (const [position, candidate] of candidates.entries()) {
       await prisma.candidate.upsert({
         where: { id: candidate.id },
