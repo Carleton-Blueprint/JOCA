@@ -377,6 +377,13 @@ const journeys = {
       });
       await page.getByRole("button", { name: "All", exact: true }).click();
     });
+    await t.soft("times have a single space before a.m / p.m", async () => {
+      // textContent, not the screen: HTML collapses a double space when it paints it.
+      const times = (await page.getByTestId("events-content").textContent()).match(/\d{1,2}:\d{2}\s+[ap]\.m/g) ?? [];
+      t.note(`- times in the page: ${JSON.stringify(times)}`);
+      expect(times.length).toBeGreaterThan(0);
+      expect(times.filter((time) => !/^\d{1,2}:\d{2} [ap]\.m$/.test(time))).toEqual([]);
+    });
     const search = page.getByLabel("Search events");
     await t.step("search for picnic", async () => {
       await search.fill("picnic");

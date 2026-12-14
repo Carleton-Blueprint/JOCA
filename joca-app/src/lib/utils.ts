@@ -11,7 +11,7 @@ export const formatTime = (timeStr: string) => {
   const [h, m] = timeStr.split(":");
   let hour = Number(h);
 
-  const suffix = hour < 12 ? " a.m" : " p.m";
+  const suffix = hour < 12 ? "a.m" : "p.m";
 
   if (hour === 0) hour = 12;
   else if (hour > 12) hour -= 12;
