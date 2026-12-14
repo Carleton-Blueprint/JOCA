@@ -151,6 +151,26 @@ async function verifiedApplicant(t, email = `verify-${Date.now()}@example.com`) 
   return email;
 }
 
+// Each of these resolves to another origin in a browser.
+const OFF_SITE = ["https://evil.example/", "//evil.example/", "/%5Cevil.example/", "/%09/evil.example/", "/%0A%5Cevil.example/", "/.//evil.example/", "/a/..//evil.example/"];
+
+/** Stands in for the attacker's site, so a followed redirect lands somewhere we can see. */
+const fakeAttacker = (page) =>
+  page.context().route("http*://evil.example/**", (route) => route.fulfill({ contentType: "text/html", body: "attacker page" }));
+
+/** Signed in already: the server component redirects straight away. */
+async function redirectStaysHome(t) {
+  const { page } = t;
+  await fakeAttacker(page);
+  for (const redirect of OFF_SITE) {
+    await t.soft(`signed in, ?redirect=${redirect} stays on the app`, async () => {
+      await t.step(`open /login?redirect=${redirect}`, () => page.goto(`${BASE}/login?redirect=${redirect}`));
+      await page.waitForURL((url) => url.pathname !== "/login");
+      expect(new URL(page.url()).origin).toBe(new URL(BASE).origin);
+    });
+  }
+}
+
 const journeys = {
   async "demo-lockdown"(t) {
     const { page } = t;
@@ -186,6 +206,7 @@ const journeys = {
       await expect(page.getByRole("button", { name: "Try the demo" })).toBeEnabled();
     });
     await demoLogin(t);
+    await redirectStaysHome(t);
     await t.step("open /account", () => page.goto(`${BASE}/account`));
     await t.soft("account changes are off", async () => {
       await expect(page.getByText("The demo account is shared, so changes are turned off.")).toBeVisible();
@@ -434,6 +455,33 @@ const journeys = {
     });
   },
 
+  async "login-redirect"(t) {
+    const { page } = t;
+    await fakeAttacker(page);
+    const email = await verifiedApplicant(t);
+    const signInAt = async (redirect) => {
+      await page.context().clearCookies();
+      await t.step(`sign in from /login?redirect=${redirect}`, async () => {
+        await page.goto(`${BASE}/login?redirect=${redirect}`);
+        await page.getByLabel("Email").fill(email);
+        await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+        await signInTurn();
+        await page.getByRole("button", { name: "Sign In", exact: true }).click();
+        await page.waitForURL((url) => url.pathname !== "/login");
+        await page.waitForTimeout(1500);
+      });
+    };
+    await t.soft("a same-origin redirect is followed", async () => {
+      await signInAt("/events%3Ffrom%3Dlogin");
+      expect(page.url()).toBe(`${BASE}/events?from=login`);
+    });
+    await t.soft("signing in from an off-site redirect stays on the app", async () => {
+      await signInAt("/%5Cevil.example/");
+      expect(new URL(page.url()).origin).toBe(new URL(BASE).origin);
+    });
+    await redirectStaysHome(t);
+  },
+
   async signup(t) {
     const { page } = t;
     const email = `verify-${Date.now()}@example.com`;
@@ -613,7 +661,7 @@ journeys.membership = async (t) => {
 // Demo mode turns sign-up off, so journeys that need it run against `instance.mjs up site`.
 const MODES = {
   "demo-login": ["demo"], "demo-lockdown": ["demo"], elections: ["demo"], events: ["demo", "site"],
-  signup: ["site"], "staff-admin": ["site"], applications: ["site"], membership: ["services"],
+  signup: ["site"], "login-redirect": ["site"], "staff-admin": ["site"], applications: ["site"], membership: ["services"],
 };
 const mode = state.mode ?? "demo";
 const wanted = process.argv.slice(2);

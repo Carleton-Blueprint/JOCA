@@ -24,6 +24,7 @@ Each feature file has an H1, one paragraph, and these H2s in order: `Sub-feature
 
 - [demo-login](demo-login.md) - one-click demo member, banner, hidden contact details
 - [demo-lockdown](demo-lockdown.md) - the demo takes no personal details
+- [login-redirect](login-redirect.md) - the `?redirect=` parameter stays on the app
 - [events](events.md) - event list, search, categories, details
 - [elections](elections.md) - ballot list, search, voting
 - [signup](signup.md) - registration and the email verification wall
