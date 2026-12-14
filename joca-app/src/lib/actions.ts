@@ -44,11 +44,14 @@ export async function voteForCandidate(
       },
     });
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      return { error: "You have already voted in this election." };
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        return { error: "You have already voted in this election." };
+      }
+      // Foreign key: the candidate or election was removed after the checks above.
+      if (error.code === "P2003") {
+        return { error: "This election changed. Please reload and vote again." };
+      }
     }
     throw error;
   }

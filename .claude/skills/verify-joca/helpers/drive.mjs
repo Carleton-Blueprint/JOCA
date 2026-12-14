@@ -434,6 +434,36 @@ const journeys = {
     }
   },
 
+  async "vote-stale-ballot"(t) {
+    const { page } = t;
+    await demoLogin(t);
+    // The candidate vanishes between the server's check and its insert. The trigger runs in the
+    // same transaction as the insert, so the failed vote rolls the deletion back too.
+    await db.query(`create function drop_candidate() returns trigger language plpgsql as $$
+      begin delete from candidate where id = new."candidateId"; return new; end $$`);
+    await db.query("create trigger drop_candidate before insert on vote for each row execute function drop_candidate()");
+    try {
+      const election = card(page, "elections-content", "Youth Committee Chair");
+      const dialog = page.getByRole("dialog");
+      await t.step("submit a vote as the candidate is removed", async () => {
+        await election.getByRole("button", { name: "View details & Vote" }).click();
+        await dialog.getByText("Casey Example", { exact: true }).click();
+        await dialog.getByRole("button", { name: "Vote", exact: true }).click();
+        await dialog.getByRole("button", { name: "Submit Vote", exact: true }).click();
+        await expect(page.locator("[data-sonner-toast]")).toBeVisible();
+      });
+      await t.soft("the voter is told to reload", async () => {
+        const toast = page.locator("[data-sonner-toast]");
+        t.note(`- toast: ${(await toast.innerText()).slice(0, 120)}`);
+        await expect(toast).toContainText("This election changed. Please reload and vote again.");
+      });
+      await t.check("no vote was stored", (await t.sql("votes", "select count(*)::int n from vote"))[0].n === 0);
+    } finally {
+      await db.query("drop trigger drop_candidate on vote");
+      await db.query("drop function drop_candidate()");
+    }
+  },
+
   async elections(t) {
     const { page } = t;
     await t.step("open /elections logged out", async () => {
@@ -692,6 +722,7 @@ journeys.membership = async (t) => {
 const MODES = {
   "demo-login": ["demo"],
   "demo-lockdown": ["demo"],
+  "vote-stale-ballot": ["demo"],
   "date-hydration": ["demo", "site"],
   elections: ["demo"],
   events: ["demo", "site"],
