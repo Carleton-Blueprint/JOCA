@@ -8,5 +8,9 @@ export function ClientDate({ date }: { date: string }) {
   // Local midnight — prevents UTC offset from shifting the displayed day.
   const localDate = parseLocalDate(date);
 
-  return <span>{localDate.toLocaleDateString()}</span>;
+  // A fixed locale: the server and the browser each have their own default, and
+  // any difference between them is a hydration error.
+  return (
+    <span>{localDate.toLocaleDateString("en-CA", { dateStyle: "medium" })}</span>
+  );
 }

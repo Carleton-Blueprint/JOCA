@@ -404,6 +404,29 @@ const journeys = {
     });
   },
 
+  async "date-hydration"(t) {
+    // The server formats in its host's locale (en-US on Vercel), so browsers in other locales must still agree.
+    const html = await (await fetch(`${BASE}/events`)).text();
+    for (const locale of ["en-CA", "en-US", "fr-CA"]) {
+      const context = await browser.newContext({ locale, viewport: { width: 1280, height: 900 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      await page.goto(`${BASE}/events`);
+      await expect(page.getByRole("button", { name: "View details" }).first()).toBeVisible();
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: path.join(t.dir, `events-${locale}.png`) });
+      const shown = await page.getByTestId("events-content").locator("> div").first().innerText();
+      const date = shown.split("\n")[1];
+      t.note(`- ${locale} browser shows: ${date}`);
+      for (const error of errors) t.note(`- ${locale} error: ${error.slice(0, 200)}`);
+      await t.soft(`${locale}: no hydration error`, async () => expect(errors).toEqual([]));
+      await t.soft(`${locale}: the browser shows the date the server rendered`, async () => expect(html).toContain(`>${date}<`));
+      await context.close();
+    }
+  },
+
   async elections(t) {
     const { page } = t;
     await t.step("open /elections logged out", async () => {
@@ -660,8 +683,16 @@ journeys.membership = async (t) => {
 
 // Demo mode turns sign-up off, so journeys that need it run against `instance.mjs up site`.
 const MODES = {
-  "demo-login": ["demo"], "demo-lockdown": ["demo"], elections: ["demo"], events: ["demo", "site"],
-  signup: ["site"], "login-redirect": ["site"], "staff-admin": ["site"], applications: ["site"], membership: ["services"],
+  "demo-login": ["demo"],
+  "demo-lockdown": ["demo"],
+  "date-hydration": ["demo", "site"],
+  elections: ["demo"],
+  events: ["demo", "site"],
+  signup: ["site"],
+  "login-redirect": ["site"],
+  "staff-admin": ["site"],
+  applications: ["site"],
+  membership: ["services"],
 };
 const mode = state.mode ?? "demo";
 const wanted = process.argv.slice(2);
@@ -708,6 +739,7 @@ for (const name of names) {
   };
   const t = {
     page,
+    dir,
     note,
     async step(label, action) {
       note(`- step: ${label}`);
