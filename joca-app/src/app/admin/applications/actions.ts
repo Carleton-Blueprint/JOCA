@@ -136,7 +136,10 @@ export async function adminReopenApplicationAction(
   try {
     await reopenMembershipApplication({ userId });
     revalidatePath("/admin/applications");
-    return { ok: true, message: "Application reopened. It is awaiting review again." };
+    return {
+      ok: true,
+      message: "Application reopened. It is awaiting review again.",
+    };
   } catch (error) {
     return {
       ok: false,

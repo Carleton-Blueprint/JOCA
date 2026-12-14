@@ -175,7 +175,10 @@ export const auth = betterAuth({
     sendOnSignIn: process.env.NEXT_PUBLIC_SKIP_EMAIL_VERIFICATION !== "true",
     autoSignInAfterVerification: true,
     expiresIn: 3600,
-    beforeEmailVerification: async (user: { id: string }, request?: Request) => {
+    beforeEmailVerification: async (
+      user: { id: string },
+      request?: Request,
+    ) => {
       await requireSignupPassword(user.id, request);
     },
     afterEmailVerification: async (user: { id: string }) => {

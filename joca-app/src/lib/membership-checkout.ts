@@ -1,6 +1,10 @@
 import Stripe from "stripe";
 import { randomUUID } from "crypto";
 import prisma from "@/lib/prisma";
+import type {
+  Subscription,
+  User,
+} from "../../prisma/generated/prisma/client";
 import {
   getPlanLabel,
   isMembershipPlanId,
@@ -364,7 +368,7 @@ async function sendNotice(
  */
 async function undoApprovalCheckout(
   userId: string,
-  previous: Awaited<ReturnType<typeof prisma.subscription.findUnique>>,
+  previous: Subscription | null,
 ): Promise<void> {
   if (previous) {
     await prisma.subscription.update({
@@ -391,7 +395,7 @@ async function undoApprovalCheckout(
  * user and their subscription go back to how they were.
  */
 async function approveAndSendPaymentOptions(
-  user: NonNullable<Awaited<ReturnType<typeof prisma.user.findUnique>>>,
+  user: User,
   planId: MembershipPlanId,
 ): Promise<{ checkoutUrl: string; emailSent: boolean }> {
   const previousSubscription = await prisma.subscription.findUnique({

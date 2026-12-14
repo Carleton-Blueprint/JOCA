@@ -149,6 +149,22 @@ async function confirmPassword(page, password) {
   await page.getByRole("button", { name: "Verify email" }).click();
 }
 
+/** Signs up in a browser session of its own, as someone else would. */
+async function signUpElsewhere(email, password = PASSWORD) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await signUp({ page, step: (_, action) => action() }, email, password);
+  await context.close();
+}
+
+/** Collects what a page reports, including React's hydration errors. */
+function errorsOn(page) {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  return errors;
+}
+
 /** Signs up in a separate browser session, then opens the link the verification email would carry. */
 async function verifiedApplicant(t, email = `verify-${Date.now()}@example.com`, linkFor = verificationLink) {
   const context = await browser.newContext();
@@ -467,9 +483,7 @@ const journeys = {
     for (const locale of ["en-CA", "en-US", "fr-CA"]) {
       const context = await browser.newContext({ locale, viewport: { width: 1280, height: 900 } });
       const page = await context.newPage();
-      const errors = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+      const errors = errorsOn(page);
       await page.goto(`${BASE}/events`);
       await expect(page.getByRole("button", { name: "View details" }).first()).toBeVisible();
       await page.waitForTimeout(1500);
@@ -495,9 +509,7 @@ const journeys = {
       for (const [locale, timezoneId] of [["en-US", "America/Toronto"], ["en-CA", "Asia/Tokyo"], ["fr-CA", "UTC"]]) {
         const context = await browser.newContext({ storageState, locale, timezoneId, viewport: { width: 1280, height: 900 } });
         const other = await context.newPage();
-        const errors = [];
-        other.on("pageerror", (error) => errors.push(error.message));
-        other.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+        const errors = errorsOn(other);
         await other.goto(`${BASE}/admin/${route}`);
         const line = other.getByText(/^(Applied|Joined) /).first();
         await expect(line).toBeVisible();
@@ -663,28 +675,20 @@ const journeys = {
 
   async "signup-again"(t) {
     const email = `verify-${Date.now()}@example.com`;
-    const signUpElsewhere = async () => {
-      const context = await browser.newContext();
-      const page = await context.newPage();
-      await signUp({ page, step: (_, action) => action() }, email, PASSWORD);
-      await context.close();
-    };
     const rows = () => t.sql("rows for the email",
       `select u.id, u."membershipStatus", s.status subscription from "user" u
        left join subscription s on s."referenceId"=u.id where u.email=$1`, [email]);
 
-    await t.step("sign up, then sign up again", async () => {
-      await signUpElsewhere();
-    });
+    await signUpElsewhere(email);
     const [first] = await rows();
-    await signUpElsewhere();
+    await signUpElsewhere(email);
     const [second] = await rows();
     await t.check("an untouched unverified sign-up is replaced", second.id !== first.id);
 
     // Staff can only approve an unverified account when verification is skipped, so the database is told.
     await db.query(`update "user" set "membershipStatus"='approved', "approvedPlan"='general-membership' where id=$1`, [second.id]);
     t.note("- precondition written to the throwaway database: unverified account approved");
-    await signUpElsewhere();
+    await signUpElsewhere(email);
     const [approved] = await rows();
     await t.soft("an approved account survives another sign-up", async () =>
       expect(approved).toEqual({ id: second.id, membershipStatus: "approved", subscription: null }));
@@ -693,7 +697,7 @@ const journeys = {
     await db.query(`insert into subscription (id, plan, "referenceId", status, "updatedAt")
       values ($1, 'general-membership', $2, 'active', now())`, [`sub-${approved.id}`, approved.id]);
     t.note("- precondition written to the throwaway database: the account has a subscription");
-    await signUpElsewhere();
+    await signUpElsewhere(email);
     await t.soft("an account with a subscription survives another sign-up", async () =>
       expect((await rows())[0]).toMatchObject({ id: approved.id, subscription: "active" }));
   },
@@ -719,8 +723,8 @@ const journeys = {
     await db.query(`delete from subscription where "referenceId"=$1`, [id]);
     await t.soft("it stops checking and says not to pay twice", async () => {
       await page.reload();
-      await expect(page.getByText("do not pay again")).toBeVisible({ timeout: 45_000 });
-      await t.step("after the checks run out", async () => {});
+      await t.step("wait for the checks to run out", () =>
+        expect(page.getByText("do not pay again")).toBeVisible({ timeout: 45_000 }));
     });
   },
 
@@ -729,12 +733,6 @@ const journeys = {
     const { page } = t;
     const email = `verify-${Date.now()}@example.com`;
     const [owner, stranger] = ["owner-password-123", "stranger-password-456"];
-    const signUpWith = async (password) => {
-      const context = await browser.newContext();
-      const other = await context.newPage();
-      await signUp({ page: other, step: (_, action) => action() }, email, password);
-      await context.close();
-    };
     const signInStatus = async (password) => {
       await signInTurn();
       const response = await fetch(`${BASE}/api/auth/sign-in/email`, {
@@ -747,8 +745,8 @@ const journeys = {
     const verified = async () =>
       (await t.sql("account", `select "emailVerified" from "user" where email=$1`, [email]))[0].emailVerified;
 
-    await signUpWith(owner);
-    await signUpWith(stranger);
+    await signUpElsewhere(email, owner);
+    await signUpElsewhere(email, stranger);
     // The link in the owner's inbox names only the address, whichever sign-up sent it.
     await t.step("the owner opens the verification link", () => page.goto(verificationLink(email)));
     await t.soft("the owner's password does not confirm the stranger's sign-up", async () => {
@@ -763,7 +761,7 @@ const journeys = {
     });
 
     await t.soft("the owner can take the address back", async () => {
-      await signUpWith(owner);
+      await signUpElsewhere(email, owner);
       await t.step("open the new link and enter the password", async () => {
         await page.context().clearCookies();
         await page.goto(verificationLink(email));
@@ -991,7 +989,8 @@ const MODES = {
   "signup-takeover": ["site"],
   "admin-dates": ["site"],
   "security-headers": ["demo"],
-  "payment-pending": ["site"], "signup-again": ["site"],
+  "payment-pending": ["site"],
+  "signup-again": ["site"],
   "login-redirect": ["site"],
   "staff-admin": ["site"],
   applications: ["site"],

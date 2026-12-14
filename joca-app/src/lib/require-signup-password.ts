@@ -23,27 +23,25 @@ export async function requireSignupPassword(
     where: { userId, providerId: "credential" },
     select: { password: true },
   });
-  const matches =
+  if (
     sent &&
     account?.password &&
     (await verifyPassword({
       hash: account.password,
       password: decodeURIComponent(sent),
-    }));
-
-  // Mark this exact row now. Better Auth's own update goes by email, so a sign-up
-  // landing in between would get its new row verified. A verified row is never replaced.
-  const marked =
-    matches &&
-    (await prisma.user.updateMany({
+    }))
+  ) {
+    // Mark this exact row now. Better Auth's own update goes by email, so a sign-up
+    // landing in between would get its new row verified. A verified row is never replaced.
+    const { count } = await prisma.user.updateMany({
       where: { id: userId },
       data: { emailVerified: true },
-    }));
-
-  if (!marked || marked.count === 0) {
-    throw new APIError("UNAUTHORIZED", {
-      code: "INVALID_PASSWORD",
-      message: "That password doesn't match this sign-up.",
     });
+    if (count > 0) return;
   }
+
+  throw new APIError("UNAUTHORIZED", {
+    code: "INVALID_PASSWORD",
+    message: "That password doesn't match this sign-up.",
+  });
 }

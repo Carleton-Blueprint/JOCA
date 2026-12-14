@@ -25,8 +25,8 @@ export function parseLocalDate(date: string): Date {
   return new Date(year, month - 1, day);
 }
 
-/** Inclusive calendar-day voting window in America/Toronto (not server/browser TZ). */
-const VOTING_TIMEZONE = "America/Toronto";
+/** Dates are Ottawa's, not the server's or the browser's. */
+const OTTAWA_TIMEZONE = "America/Toronto";
 
 /**
  * A moment in Ottawa time. Call it on the server and pass the string down:
@@ -36,7 +36,7 @@ export function formatDateTime(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "America/Toronto",
+    timeZone: OTTAWA_TIMEZONE,
   }).format(date);
 }
 
@@ -62,7 +62,7 @@ export function isWithinVotingWindow(
   votingDateEnd: string,
   now: Date = new Date(),
 ): boolean {
-  const today = calendarDateInTimeZone(now, VOTING_TIMEZONE);
+  const today = calendarDateInTimeZone(now, OTTAWA_TIMEZONE);
   const start = votingDateStart.split("T")[0];
   const end = votingDateEnd.split("T")[0];
   return today >= start && today <= end;

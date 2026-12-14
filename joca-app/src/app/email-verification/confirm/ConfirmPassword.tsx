@@ -73,8 +73,8 @@ export const ConfirmPassword = ({
               <p>{error.message}</p>
               {error.code === "INVALID_PASSWORD" ? (
                 <p>
-                  If you don&apos;t recognise it, someone else may have used your
-                  email.{" "}
+                  If you don&apos;t recognise it, someone else may have used
+                  your email.{" "}
                   <Link href="/signup" className="underline">
                     Sign up again
                   </Link>{" "}

@@ -11,6 +11,8 @@ export function ClientDate({ date }: { date: string }) {
   // A fixed locale: the server and the browser each have their own default, and
   // any difference between them is a hydration error.
   return (
-    <span>{localDate.toLocaleDateString("en-CA", { dateStyle: "medium" })}</span>
+    <span>
+      {localDate.toLocaleDateString("en-CA", { dateStyle: "medium" })}
+    </span>
   );
 }

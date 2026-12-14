@@ -281,8 +281,8 @@ export function ApplicationCard({
                 : confirmAction === "change"
                   ? "Change the membership type?"
                   : confirmAction === "reject"
-                  ? "Reject this application?"
-                  : "Delete this account?"}
+                    ? "Reject this application?"
+                    : "Delete this account?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmAction === "approve" ? (
@@ -354,8 +354,8 @@ export function ApplicationCard({
                 : confirmAction === "change"
                   ? "Change plan"
                   : confirmAction === "reject"
-                  ? "Reject"
-                  : "Yes, delete permanently"}
+                    ? "Reject"
+                    : "Yes, delete permanently"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

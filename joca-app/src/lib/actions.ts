@@ -50,7 +50,9 @@ export async function voteForCandidate(
       }
       // Foreign key: the candidate or election was removed after the checks above.
       if (error.code === "P2003") {
-        return { error: "This election changed. Please reload and vote again." };
+        return {
+          error: "This election changed. Please reload and vote again.",
+        };
       }
     }
     throw error;
