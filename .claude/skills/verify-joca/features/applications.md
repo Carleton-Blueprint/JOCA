@@ -22,26 +22,11 @@ Sign in as a staff email, open the account menu, choose **Applications**.
 
 ## Driving it with Playwright (drive.mjs)
 
-Preconditions: site mode. The launcher sets `JOCA_ETRANSFER_EMAIL`, which shows the e-Transfer button. Command: `drive.mjs applications`.
-
-- **Make applicants.** Three `verifiedApplicant(t)` calls, then `staffSignIn(t)`.
-- **Reject.** On the first applicant's card click **Reject** twice (card, then dialog). The card moves under **Rejected** and a toast says it was rejected but the email did not send (the Resend key is a dummy).
-- **Delete.** On the second applicant's card click **Delete account**, then **Yes, delete permanently**. The card leaves and a toast says it was deleted.
-- **Failed approval.** On the third applicant's card click **Approve** twice. An error shows. After a reload the **Approve** button is still there.
-- **Reopen.** The rejected applicant stays listed under **Rejected**. **Reopen application** returns them to review, and the journey rejects them again. Changing an approved member's plan needs real Stripe, so the `membership` journey covers it.
-- **e-Transfer.** The journey writes `approved` to the throwaway database, reloads and clicks **Mark Interac e-Transfer received**. The card leaves and a toast confirms activation and says the email did not send.
-- **Bell.** After the rejection and at the end it matches the number of applications waiting in the database, which includes staff's own.
-- **Check the rows.** Rejected, gone and an active subscription.
-- **Rejected member.** Sign in as them and open `/pending`. It says "Application not approved". Then delete the account from `/account` with the password. `/goodbye` shows and the row is gone.
-- **Staff notification.** Resend refuses the dummy key, so `server.log` has "Failed to notify JOCA" for each verified applicant.
+Command: `drive.mjs applications` (site mode). `APP-5` and `APP-11` need the approval test or `drive.mjs membership`.
 
 ## Gotchas
 
-- A card is `[data-slot="card"]` filtered by the applicant's email. All applicants are named Vera Fyer.
-- Approval cannot succeed in the browser with the dummy Stripe key. Run the approval test in [SKILL.md](../SKILL.md) for `APP-5`.
 - Approving from the emailed link (`/admin/approve-membership`) is not driven.
 - The approval test confirms an e-Transfer with a Checkout session open but does not assert that it was closed.
 - A card payment that lands after an e-Transfer is meant to be cancelled. Nothing covers that.
-- `bun test ./.claude/skills/verify-joca/helpers/no-resend.test.ts` covers approval without Resend. See [SKILL.md](../SKILL.md).
-- Card dates are covered in [staff-admin](staff-admin.md).
-- The sent-email wording of those two toasts needs a working Resend key. The approval test covers `emailSent`.
+- The sent-email wording of the rejection and e-Transfer toasts needs a working Resend key.

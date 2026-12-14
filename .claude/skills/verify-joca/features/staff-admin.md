@@ -16,21 +16,10 @@ Sign in as a staff email, open the account menu, choose **Applications**, then *
 
 ## Driving it with Playwright (drive.mjs)
 
-Preconditions: site mode. `staffSignIn(t)` signs up `staff@example.com` once, verifies it and signs in. Command: `drive.mjs staff-admin`.
-
-- **Signed out.** Open `/admin/members`. The URL becomes `/login`.
-- **Make a target.** Sign up a new applicant through `/signup`, then sign in as staff.
-- **Applications.** Account menu, **Applications**. Once staff's own pending application shows, the unverified applicant is not listed.
-- **Search.** Choose **Manage members**, fill `getByLabel("Search by name or email")`, click **Search**. "Showing 1 of 1 member matching".
-- **Delete.** Click **Delete account**, then **Yes, delete permanently**. The list shows "No members matched that search.", a toast says the account was deleted and the `user` row is gone.
-
-Command: `drive.mjs admin-dates` (`ADM-5`). It opens **Applications** and **Members** in three locale and timezone pairs.
+Commands (site mode): `drive.mjs staff-admin`, and `drive.mjs admin-dates` for `ADM-5`.
 
 ## Gotchas
 
-- Success messages are toasts, because revalidation removes the card. A toast lasts about 4 seconds.
-- The applicant has no Stripe ids, so Stripe cleanup is not exercised. A failed cleanup keeps the account and shows an error on the card.
-- Search returns at most 50 members, newest first.
-- Only the signed-out redirect is proven for non-staff. A signed-in non-staff member is sent to `/`, which is not driven.
+- The applicant has no Stripe ids, so Stripe cleanup is not exercised.
+- A signed-in non-staff member is not driven, only a signed-out visitor.
 - Also not driven: **Show more** after nine cards, the block on deleting yourself or other staff, and the **Members** menu item.
-- Acting on applications is in [applications](applications.md).

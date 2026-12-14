@@ -14,10 +14,8 @@ Staff open an approval link while signed out and choose Sign in. An attacker wou
 
 ## Driving it with Playwright (drive.mjs)
 
-`login-redirect` (site mode) covers the sign-in form and the confirmation page. `demo-lockdown` covers the signed-in redirect in demo mode. Both use `redirectStaysHome`, which serves a fake page at `evil.example`.
+Command: `drive.mjs login-redirect` (site mode). The signed-in redirect in demo mode is in `drive.mjs demo-lockdown`.
 
 ## Gotchas
 
-- Browsers read `\` as `/` and drop tabs and newlines, so test the encoded forms in `OFF_SITE`.
-- A refused sign-in drops `redirect`, and so does the demo login.
-- Most protected pages send a signed-out visitor to bare `/login`, so nothing brings them back.
+- Test encoded forms as well as plain URLs. Add new ones to `OFF_SITE`.

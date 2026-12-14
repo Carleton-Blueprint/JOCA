@@ -18,20 +18,8 @@ Choose **Events** in the header.
 
 ## Driving it with Playwright (drive.mjs)
 
-Preconditions: baseline only, signed out. Command: `drive.mjs events`.
-
-- **Open the list.** Click the header link **Events**. The count of **View details** buttons equals the `event` row count and every image decodes.
-- **Save.** Click **Save** on Summer Family Picnic. It reads **Saved**. Reload and click the **Saved** filter. Only that card shows. Click **Saved** on the card. "No saved events" appears. Choose **All** before going on, or the Saved filter stays on.
-- **Search.** Fill `getByLabel("Search events")` with `picnic`. One card remains, Summer Family Picnic.
-- **Filter.** Clear search, click **Education**. The count equals the database's Education count.
-- **Empty state.** Search `zzzz`. "No events found" appears.
-- **Details.** Clear, click **All**, open the first **View details**. A dialog with "Location:" appears. Escape closes it.
-
-Command: `drive.mjs date-hydration` (`EVT-7`, demo and site modes). It opens `/events` in en-CA, en-US and fr-CA browsers.
+Commands: `drive.mjs events` (demo or site mode, signed out), and `drive.mjs date-hydration` for `EVT-7`.
 
 ## Gotchas
 
-- Saved events live in the browser's `localStorage`, not the account. Another browser starts empty.
-- The filter and the card button are both named **Saved**. The filter is the one with `aria-pressed`.
-- The list is cached (`"use cache"`, `cacheLife("hours")`), so a changed row is not shown at once. `down` deletes the database and `up` seeds a new one.
-- Past events stay listed.
+- The list is cached (`cacheLife` in `lib/content.ts`), so a row you change during a run is not shown at once.

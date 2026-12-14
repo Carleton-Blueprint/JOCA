@@ -7,6 +7,8 @@ import { headers } from "next/headers";
 import { getElection } from "@/lib/content";
 import { isWithinVotingWindow } from "@/lib/utils";
 
+// Refusals are returned, not thrown: a production build hides the message of
+// anything a server action throws.
 export async function voteForCandidate(
   candidateId: string,
   electionId: string,

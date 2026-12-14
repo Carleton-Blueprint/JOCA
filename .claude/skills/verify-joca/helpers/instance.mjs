@@ -102,10 +102,13 @@ function appEnv(secret, mode, webhookSecret) {
 
 function sourceFingerprint() {
   const git = (...args) => execFileSync("git", args, { cwd: REPO, encoding: "utf8", maxBuffer: 1 << 26 });
-  const dirty = git("diff", "HEAD", "--", "joca-app/src", "joca-app/prisma", "joca-app/public");
+  const changed = git("diff", "HEAD", "--", "joca-app");
+  const added = git("ls-files", "--others", "--exclude-standard", "-z", "--", "joca-app").split("\0").filter(Boolean);
+  const hash = createHash("sha1").update(git("rev-parse", "HEAD") + changed);
+  for (const file of added) hash.update(file).update(fs.readFileSync(path.join(REPO, file)));
   return {
-    commit: git("rev-parse", "--short", "HEAD").trim(),
-    hash: createHash("sha1").update(git("rev-parse", "HEAD") + dirty).digest("hex"),
+    commit: git("rev-parse", "--short", "HEAD").trim() + (changed || added.length ? "-dirty" : ""),
+    hash: hash.digest("hex"),
   };
 }
 
@@ -189,7 +192,9 @@ async function up() {
       .map((name) => path.join(RUN, name))
       .filter((file) => fs.existsSync(file))
       .map((file) => `=== ${path.basename(file)}\n${fs.readFileSync(file, "utf8")}`);
-    fs.writeFileSync(path.join(SKILL, "last-failed-setup.log"), logs.join("\n"));
+    const failureLog = path.join(SKILL, "last-failed-setup.log");
+    fs.writeFileSync(failureLog, logs.join("\n"));
+    say(`full log: ${failureLog}`);
     await down();
     throw error;
   } finally {
@@ -229,8 +234,11 @@ async function doctor() {
   }
   const buildId = fs.readFileSync(path.join(APP, ".next", "BUILD_ID"), "utf8");
   check(buildId === state.buildId, ".next is still the build this run made");
-  check(sourceFingerprint().hash === state.hash, "source unchanged since the build (else: down, up)");
-  if (!healthy) process.exitCode = 1;
+  check(sourceFingerprint().hash === state.hash, "source unchanged since the build");
+  if (!healthy) {
+    say("fix with `down` then `up`");
+    process.exitCode = 1;
+  }
 }
 
 async function down() {

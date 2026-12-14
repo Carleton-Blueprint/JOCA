@@ -30,7 +30,7 @@ Companion to [HANDOFF.md](../HANDOFF.md). Covers local development and productio
 
 ### Edit events and elections
 
-There is no admin UI for content yet. Edit the arrays in `joca-app/prisma/seed.ts`, then run `bunx prisma db seed` against the database. The seed upserts rows by fixed id, so you can rerun it. Removing a candidate from an election in the seed deletes that candidate and its votes. Removing an event or election from the seed does not delete it from the database.
+There is no admin UI for content yet. Edit the arrays in `joca-app/prisma/seed.ts`, then run `bunx prisma db seed` against the database. The seed upserts rows by fixed id, so you can rerun it. Removing a candidate from an election in the seed deletes that candidate only if nobody has voted for them. A candidate with votes stays on the ballot, and the seed warns about it. Removing an event or election from the seed does not delete it from the database.
 
 The site caches the events and elections lists for about an hour (`cacheLife("hours")` in `joca-app/src/lib/content.ts`). Redeploy on Vercel to show edits at once.
 

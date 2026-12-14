@@ -18,13 +18,6 @@ const eslintConfig = defineConfig([
               message: 'Import the Prisma client from "@/lib/prisma".',
             },
           ],
-          patterns: [
-            {
-              group: ["@supabase/*"],
-              message:
-                "Login and data go through Better Auth and Prisma. Supabase is only ever hosted Postgres.",
-            },
-          ],
         },
       ],
     },

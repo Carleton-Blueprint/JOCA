@@ -13,11 +13,11 @@ Env template: [joca-app/.env.example](joca-app/.env.example).
 | ------------------- | ---------------------------------- | ------------------------------------------ |
 | Website (Next.js)   | `joca-app/` → **Vercel**           | Public site, auth, payments, voting UI     |
 | Content             | Prisma models in the app database  | Events, elections, candidates              |
-| Auth / app database | **Supabase** Postgres (via Prisma) | Users, sessions, subscriptions, votes      |
+| Auth / app database | **Neon** Postgres (via Prisma)     | Users, sessions, subscriptions, votes      |
 | Payments            | **Stripe**                         | Membership subscriptions + Customer Portal |
 | Email               | **Resend**                         | Verification + membership approval emails  |
 
-Architecture note: login accounts live in Supabase/Prisma (Better Auth). New signups are staff-approved before Stripe payment. Events, elections, candidates, and votes are Prisma tables in the same database. There is no separate CMS.
+Architecture note: login accounts live in Neon Postgres through Prisma (Better Auth). New signups are staff-approved before Stripe payment. Events, elections, candidates, and votes are Prisma tables in the same database. There is no separate CMS.
 
 ---
 
@@ -29,7 +29,7 @@ Invite client org admins (or transfer ownership) on every service before Bluepri
 | ------------ | ------------------------------- | ------------------------------------------- |
 | GitHub       | Repo access (org preferred)     | Source of truth; Vercel deploys from `main` |
 | Vercel       | Project `joca` (team transfer)  | Env vars, domains, production deploys       |
-| Supabase     | Project `JOCA` (`ca-central-1`) | Database + connection strings               |
+| Neon         | Project ownership               | Database + connection strings               |
 | Stripe       | Account access / ownership      | Test and live modes                         |
 | Resend       | Account + verified domain       | Sending API key                             |
 
@@ -51,32 +51,17 @@ Also rotate any shared student credentials after transfer.
   - `JOCA_ETRANSFER_EMAIL` (optional; enables Interac e-Transfer instructions)
   - `JOCA_ETRANSFER_SECURITY_QUESTION` / `JOCA_ETRANSFER_SECURITY_ANSWER` (optional; bolded in copy)
   - `JOCA_ETRANSFER_INSTRUCTIONS` (optional freeform notes)
-  - `JOCA_ADMIN_EMAILS` (optional; staff dashboard allowlist, else `JOCA_APPROVALS_EMAIL`)
+  - `JOCA_ADMIN_EMAILS` (optional; more staff dashboard emails, besides `JOCA_APPROVALS_EMAIL`)
 - **Do not set** `NEXT_PUBLIC_SKIP_EMAIL_VERIFICATION=true` in production.
 - **Do not set** `DEMO_MODE` on the real site. It is for the public demo only and adds a shared sample login (see [DEPLOY.md](docs/DEPLOY.md#public-demo-deployment)).
 - After attaching a custom domain, update `BETTER_AUTH_URL` and `NEXT_PUBLIC_BETTER_AUTH_URL` to that origin (no trailing slash), then redeploy.
 
-### 3.2 Supabase (app database)
+### 3.2 Neon (app database)
 
-- Used **only** as Postgres for Prisma/Better Auth (no Supabase Auth client in the app; do not use the Supabase JS Data API).
+- Used **only** as Postgres for Prisma/Better Auth. Keep all app DB access server-side through Prisma.
 - Provide operators with:
-  - Project URL / region
-  - **Pooled** connection string → `DATABASE_URL`
+  - **Pooled** connection string (host contains `-pooler`) → `DATABASE_URL`
   - **Direct** connection string → `DIRECT_URL` (migrations)
-- **Security posture (intentional):**
-  1. **Data API disabled** — PostgREST/`/rest/v1` is not an app access path.
-  2. **Grants for `anon` / `authenticated` on `public` revoked** — no schema `USAGE` and no table/sequence/routine privileges on app tables.
-  3. **RLS enabled** on `user`, `session`, `account`, `verification`, `vote`, `subscription`, and `_prisma_migrations`, with **no policies** (deny by default for API roles).
-  4. Keep all app DB access **server-side via Prisma** using the database password. Never use the Supabase anon key from the browser against these tables.
-- **Known log noise:** With the Data API off, Postgres may repeatedly log `schema "pg_pgrst_no_exposed_schemas" does not exist`. Harmless. To silence it (keep Data API disabled):
-
-  ```sql
-  CREATE SCHEMA IF NOT EXISTS pgrst_no_exposed_schemas;
-  ALTER ROLE authenticator SET pgrst.db_schemas = 'pgrst_no_exposed_schemas';
-  NOTIFY pgrst;
-  ```
-
-  If you later re-enable the Data API, reset that role setting first (e.g. `ALTER ROLE authenticator RESET pgrst.db_schemas; NOTIFY pgrst;`) and expose `public` again in project settings. See [Supabase troubleshooting](https://supabase.com/docs/guides/troubleshooting/schema-pg_pgrst_no_exposed_schemas-does-not-exist).
 
 Schema changes: run Prisma migrations from `joca-app` (see [DEPLOY.md](docs/DEPLOY.md)).
 
@@ -92,7 +77,7 @@ Events and elections are Prisma tables in the app database. There is no CMS or a
 
 Event categories are `Culture`, `Community`, and `Education`. Election categories are `Executive`, `Committee`, and `Referendum`. Votes reference the election and a candidate of that same election.
 
-**Edit content:** change `joca-app/prisma/seed.ts`, then run `bunx prisma db seed` with `DATABASE_URL` and `DIRECT_URL` pointing at the target database. The seed upserts by fixed id, so you can rerun it. Removing a candidate from the seed deletes that candidate and its votes. See [DEPLOY.md](docs/DEPLOY.md#edit-events-and-elections) for caching.
+**Edit content:** change `joca-app/prisma/seed.ts`, then run `bunx prisma db seed` with `DATABASE_URL` and `DIRECT_URL` pointing at the target database. The seed upserts by fixed id, so you can rerun it. Removing a candidate from the seed deletes that candidate only if nobody has voted for them. A candidate with votes stays on the ballot, and the seed warns about it. See [DEPLOY.md](docs/DEPLOY.md#edit-events-and-elections) for caching.
 
 ### 3.4 Stripe (memberships)
 
@@ -125,7 +110,7 @@ Set `JOCA_APPROVALS_EMAIL` on Vercel when the inbox address is known. Set `JOCA_
 **Staff applications dashboard**
 
 - URL: `/admin/applications`
-- Access: signed-in Better Auth users whose email is in `JOCA_ADMIN_EMAILS` (comma-separated), or `JOCA_APPROVALS_EMAIL` if the allowlist is unset.
+- Access: signed-in Better Auth users whose email is in `JOCA_ADMIN_EMAILS` (comma-separated) or is `JOCA_APPROVALS_EMAIL`. The approvals address keeps access even when the list is set.
 - Shows pending reviews and approved-but-unpaid members as cards (approve / reject / mark Interac received). Staff can also change the plan of an approved member who has not paid, and reopen a rejected application.
 - Header bell shows a badge with the count of applications needing attention (awaiting review + awaiting payment) for those admins.
 

@@ -1,7 +1,8 @@
 /**
  * Staff who can access /admin/applications, /admin/members, and see the
  * actionable-application counter.
- * Prefer JOCA_ADMIN_EMAILS (comma-separated). Falls back to JOCA_APPROVALS_EMAIL.
+ * The JOCA_ADMIN_EMAILS list (comma-separated) plus JOCA_APPROVALS_EMAIL, which
+ * keeps access even when the list is set.
  */
 function getJocaAdminEmails(): string[] {
   const fromList = process.env.JOCA_ADMIN_EMAILS?.split(",") ?? [];
