@@ -126,7 +126,7 @@ Set `JOCA_APPROVALS_EMAIL` on Vercel when the inbox address is known. Set `JOCA_
 
 - URL: `/admin/applications`
 - Access: signed-in Better Auth users whose email is in `JOCA_ADMIN_EMAILS` (comma-separated), or `JOCA_APPROVALS_EMAIL` if the allowlist is unset.
-- Shows pending reviews and approved-but-unpaid members as cards (approve / reject / mark Interac received).
+- Shows pending reviews and approved-but-unpaid members as cards (approve / reject / mark Interac received). Staff can also change the plan of an approved member who has not paid, and reopen a rejected application.
 - Header bell shows a badge with the count of applications needing attention (awaiting review + awaiting payment) for those admins.
 
 **Webhook events to subscribe:**

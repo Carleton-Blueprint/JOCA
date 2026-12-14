@@ -37,13 +37,15 @@ import {
 } from "@/lib/membership-plans";
 import {
   adminApproveApplicationAction,
+  adminChangePlanAction,
   adminConfirmEtransferAction,
   adminRejectApplicationAction,
+  adminReopenApplicationAction,
 } from "./actions";
 import { notifyMembershipChanged } from "@/lib/membership-events";
 import { adminDeleteUserAction } from "@/app/admin/members/actions";
 
-type ConfirmAction = "approve" | "reject" | "delete";
+type ConfirmAction = "approve" | "change" | "reject" | "delete";
 
 type ApplicationCardData = {
   id: string;
@@ -147,15 +149,19 @@ export function ApplicationCard({
           {status === MEMBERSHIP_STATUS.APPROVED && (
             <div>
               <dt className="text-muted-foreground">Approved plan</dt>
-              <dd className="font-medium">{getPlanLabel(planId)}</dd>
+              <dd className="font-medium">
+                {getPlanLabel(applicant.approvedPlan ?? planId)}
+              </dd>
             </div>
           )}
         </dl>
 
-        {pendingReview && (
+        {(pendingReview || awaitingPayment) && (
           <div className="space-y-2">
             <Label htmlFor={`plan-${applicant.id}`}>
-              Membership type to approve
+              {pendingReview
+                ? "Membership type to approve"
+                : "Change membership type"}
             </Label>
             <Select
               value={planId}
@@ -200,6 +206,16 @@ export function ApplicationCard({
             </Button>
           </>
         )}
+        {awaitingPayment && (
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={isPending || planId === applicant.approvedPlan}
+            onClick={() => openConfirm("change")}
+          >
+            Change plan
+          </Button>
+        )}
         {awaitingPayment && etransferEnabled && (
           <Button
             className="w-full"
@@ -225,7 +241,26 @@ export function ApplicationCard({
           <p className="text-sm text-muted-foreground">Membership is active.</p>
         )}
         {status === MEMBERSHIP_STATUS.REJECTED && (
-          <p className="text-sm text-muted-foreground">Application rejected.</p>
+          <>
+            <p className="text-sm text-muted-foreground">
+              Application rejected.
+            </p>
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={isPending}
+              onClick={() => {
+                const fd = new FormData();
+                fd.set("userId", applicant.id);
+                runAction(
+                  () => adminReopenApplicationAction(fd),
+                  () => setStatus(MEMBERSHIP_STATUS.PENDING_APPROVAL),
+                );
+              }}
+            >
+              Reopen application
+            </Button>
+          </>
         )}
         <Button
           variant="destructive"
@@ -243,7 +278,9 @@ export function ApplicationCard({
             <AlertDialogTitle>
               {confirmAction === "approve"
                 ? "Approve this application?"
-                : confirmAction === "reject"
+                : confirmAction === "change"
+                  ? "Change the membership type?"
+                  : confirmAction === "reject"
                   ? "Reject this application?"
                   : "Delete this account?"}
             </AlertDialogTitle>
@@ -254,10 +291,16 @@ export function ApplicationCard({
                   <strong>{getPlanLabel(planId)}</strong>? They will be emailed
                   payment options.
                 </>
+              ) : confirmAction === "change" ? (
+                <>
+                  Move {applicantName} to{" "}
+                  <strong>{getPlanLabel(planId)}</strong>? Their old card link
+                  stops working and new payment options are emailed.
+                </>
               ) : confirmAction === "reject" ? (
                 <>
                   Reject {applicantName}&apos;s application? They will be
-                  notified by email. This cannot be undone from this screen.
+                  notified by email. You can reopen it later.
                 </>
               ) : (
                 <>
@@ -272,7 +315,9 @@ export function ApplicationCard({
             <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant={
-                confirmAction === "approve" ? "default" : "destructive"
+                confirmAction === "approve" || confirmAction === "change"
+                  ? "default"
+                  : "destructive"
               }
               disabled={isPending}
               onClick={() => {
@@ -284,6 +329,11 @@ export function ApplicationCard({
                     () => adminApproveApplicationAction(fd),
                     () => setStatus(MEMBERSHIP_STATUS.APPROVED),
                   );
+                } else if (confirmAction === "change") {
+                  const fd = new FormData();
+                  fd.set("userId", applicant.id);
+                  fd.set("planId", planId);
+                  runAction(() => adminChangePlanAction(fd));
                 } else if (confirmAction === "reject") {
                   const fd = new FormData();
                   fd.set("userId", applicant.id);
@@ -301,7 +351,9 @@ export function ApplicationCard({
             >
               {confirmAction === "approve"
                 ? "Approve"
-                : confirmAction === "reject"
+                : confirmAction === "change"
+                  ? "Change plan"
+                  : confirmAction === "reject"
                   ? "Reject"
                   : "Yes, delete permanently"}
             </AlertDialogAction>

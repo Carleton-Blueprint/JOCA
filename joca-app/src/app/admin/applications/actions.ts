@@ -6,8 +6,10 @@ import { auth } from "@/lib/auth";
 import { isJocaAdminEmail } from "@/lib/joca-admin";
 import {
   approveMembershipApplication,
+  changeApprovedPlan,
   confirmEtransferPayment,
   rejectMembershipApplication,
+  reopenMembershipApplication,
 } from "@/lib/membership-checkout";
 import { isMembershipPlanId } from "@/lib/membership-plans";
 
@@ -85,6 +87,61 @@ export async function adminRejectApplicationAction(
       ok: false,
       message:
         error instanceof Error ? error.message : "Failed to reject application.",
+    };
+  }
+}
+
+export async function adminChangePlanAction(
+  formData: FormData,
+): Promise<AdminActionResult> {
+  const gate = await requireAdmin();
+  if (!gate.ok) return gate;
+
+  const userId = String(formData.get("userId") ?? "");
+  const planId = String(formData.get("planId") ?? "");
+
+  if (!userId) return { ok: false, message: "Missing applicant id." };
+  if (!isMembershipPlanId(planId)) {
+    return { ok: false, message: "Please select a valid membership plan." };
+  }
+
+  try {
+    const { emailSent } = await changeApprovedPlan({ userId, planId });
+    revalidatePath("/admin/applications");
+    return {
+      ok: true,
+      emailFailed: !emailSent,
+      message: emailSent
+        ? "Plan changed and new payment options have been emailed to the member."
+        : "Plan changed, but no email was sent. Tell the member to sign in and pay from the Payment page.",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Failed to change the plan.",
+    };
+  }
+}
+
+export async function adminReopenApplicationAction(
+  formData: FormData,
+): Promise<AdminActionResult> {
+  const gate = await requireAdmin();
+  if (!gate.ok) return gate;
+
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId) return { ok: false, message: "Missing applicant id." };
+
+  try {
+    await reopenMembershipApplication({ userId });
+    revalidatePath("/admin/applications");
+    return { ok: true, message: "Application reopened. It is awaiting review again." };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error ? error.message : "Failed to reopen application.",
     };
   }
 }

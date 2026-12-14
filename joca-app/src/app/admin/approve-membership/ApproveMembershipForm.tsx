@@ -81,12 +81,12 @@ export function ApproveMembershipForm({
       return "This member already has an active membership.";
     }
     if (applicant.membershipStatus === MEMBERSHIP_STATUS.REJECTED) {
-      return "This application was rejected. No further action is needed.";
+      return "This application was rejected. To reconsider it, reopen it from Applications.";
     }
     if (applicant.membershipStatus === MEMBERSHIP_STATUS.APPROVED) {
       return etransferEnabled
         ? "Application already approved. Confirm Interac e-Transfer from Applications after funds arrive, or wait for card payment."
-        : "Application already approved. The member can complete card payment via the emailed Stripe link.";
+        : "Application already approved. The member can sign in and pay by card from the Payment page. The emailed card link expires after 24 hours.";
     }
     return null;
   });
@@ -256,7 +256,7 @@ export function ApproveMembershipForm({
               ) : (
                 <>
                   Reject {applicantName}&apos;s application? They will be
-                  notified by email. This cannot be undone from this screen.
+                  notified by email. You can reopen it from Applications.
                 </>
               )}
             </AlertDialogDescription>

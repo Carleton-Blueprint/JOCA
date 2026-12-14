@@ -385,6 +385,53 @@ async function undoApprovalCheckout(
   }
 }
 
+/**
+ * Records `planId` as approved and emails payment options. If that fails, the
+ * user and their subscription go back to how they were.
+ */
+async function approveAndSendPaymentOptions(
+  user: NonNullable<Awaited<ReturnType<typeof prisma.user.findUnique>>>,
+  planId: MembershipPlanId,
+): Promise<{ checkoutUrl: string; emailSent: boolean }> {
+  const previousSubscription = await prisma.subscription.findUnique({
+    where: { referenceId: user.id },
+  });
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      approvedPlan: planId,
+      membershipStatus: MEMBERSHIP_STATUS.APPROVED,
+    },
+  });
+
+  try {
+    const checkoutUrl = await createMembershipCheckoutUrl({
+      userId: user.id,
+      planId,
+    });
+    const emailSent = await sendApprovalEmail(user, planId, checkoutUrl);
+    return { checkoutUrl, emailSent };
+  } catch (error) {
+    // Undo the decision, otherwise staff can never approve this person again.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        membershipStatus: user.membershipStatus,
+        approvedPlan: user.approvedPlan,
+      },
+    });
+    // A failed cleanup must not replace the error staff need to see.
+    await undoApprovalCheckout(user.id, previousSubscription).catch((cleanup) =>
+      console.error(
+        `[membership] Could not clean up after a failed approval of ${user.id}:`,
+        cleanup,
+      ),
+    );
+    throw error;
+  }
+}
+
 export async function approveMembershipApplication(params: {
   userId: string;
   planId: string;
@@ -412,42 +459,66 @@ export async function approveMembershipApplication(params: {
     throw new Error("User already has an active membership");
   }
 
-  const previousSubscription = await prisma.subscription.findUnique({
-    where: { referenceId: user.id },
-  });
+  return approveAndSendPaymentOptions(user, params.planId);
+}
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      approvedPlan: params.planId,
-      membershipStatus: MEMBERSHIP_STATUS.APPROVED,
-    },
-  });
+/**
+ * Moves an approved member who has not paid to another plan. Their old Checkout
+ * link stops working and new payment options are emailed.
+ */
+export async function changeApprovedPlan(params: {
+  userId: string;
+  planId: string;
+}): Promise<{ emailSent: boolean }> {
+  if (!isMembershipPlanId(params.planId)) {
+    throw new Error("Invalid membership plan");
+  }
 
-  try {
-    const checkoutUrl = await createMembershipCheckoutUrl({
-      userId: user.id,
-      planId: params.planId,
+  const user = await prisma.user.findUnique({ where: { id: params.userId } });
+  if (!user) throw new Error("User not found");
+
+  if (user.membershipStatus !== MEMBERSHIP_STATUS.APPROVED) {
+    throw new Error("Only an approved application has a plan to change.");
+  }
+  if (user.approvedPlan === params.planId) {
+    throw new Error("That is already the approved plan.");
+  }
+
+  const active = await prisma.subscription.findFirst({
+    where: { referenceId: user.id, status: "active" },
+  });
+  if (active) {
+    throw new Error("User already has an active membership");
+  }
+
+  if (user.stripeCustomerId) {
+    // Paid, but the webhook has not landed yet: a new link would charge twice.
+    const paid = await stripeClient.subscriptions.list({
+      customer: user.stripeCustomerId,
+      status: "active",
+      limit: 1,
     });
-    const emailSent = await sendApprovalEmail(user, params.planId, checkoutUrl);
-    return { checkoutUrl, emailSent };
-  } catch (error) {
-    // Undo the decision, otherwise staff can never approve this person again.
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        membershipStatus: user.membershipStatus,
-        approvedPlan: user.approvedPlan,
-      },
-    });
-    // A failed cleanup must not replace the error staff need to see.
-    await undoApprovalCheckout(user.id, previousSubscription).catch((cleanup) =>
-      console.error(
-        `[membership] Could not clean up after a failed approval of ${user.id}:`,
-        cleanup,
-      ),
-    );
-    throw error;
+    if (paid.data.length > 0) {
+      throw new Error("Stripe already has a payment from this member.");
+    }
+    await expireOpenCheckoutSessions(user.stripeCustomerId);
+    await cancelIncompleteStripeSubscriptions(user.stripeCustomerId);
+  }
+
+  const { emailSent } = await approveAndSendPaymentOptions(user, params.planId);
+  return { emailSent };
+}
+
+/** Returns a rejected application to the review queue, for a mistaken rejection. */
+export async function reopenMembershipApplication(params: {
+  userId: string;
+}): Promise<void> {
+  const { count } = await prisma.user.updateMany({
+    where: { id: params.userId, membershipStatus: MEMBERSHIP_STATUS.REJECTED },
+    data: { membershipStatus: MEMBERSHIP_STATUS.PENDING_APPROVAL },
+  });
+  if (count === 0) {
+    throw new Error("Only a rejected application can be reopened.");
   }
 }
 

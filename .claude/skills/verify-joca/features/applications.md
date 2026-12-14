@@ -26,6 +26,7 @@ Preconditions: site mode. The launcher sets `JOCA_ETRANSFER_EMAIL`, which shows 
 - **Reject.** On the first applicant's card click **Reject** twice (card, then dialog). The card leaves and a toast says it was rejected but the email did not send (the Resend key is a dummy).
 - **Delete.** On the second applicant's card click **Delete account**, then **Yes, delete permanently**. The card leaves and a toast says it was deleted.
 - **Failed approval.** On the third applicant's card click **Approve** twice. An error shows. After a reload the **Approve** button is still there.
+- **Reopen.** The rejected applicant stays listed under **Rejected**. **Reopen application** returns them to review, and the journey rejects them again. Changing an approved member's plan needs real Stripe, so the `membership` journey covers it.
 - **e-Transfer.** The journey writes `approved` to the throwaway database, reloads and clicks **Mark Interac e-Transfer received**. The card leaves and a toast confirms activation and says the email did not send.
 - **Bell.** After the rejection and at the end it matches the number of applications waiting in the database, which includes staff's own.
 - **Check the rows.** Rejected, gone and an active subscription.

@@ -254,14 +254,24 @@ const journeys = {
     });
     await page.setViewportSize({ width: 1280, height: 900 });
 
-    await t.step("reject the first applicant", async () => {
+    const rejectFirst = () => t.step("reject the first applicant", async () => {
       await applicant(rejected).getByRole("button", { name: "Reject", exact: true }).click();
       await confirm("Reject");
-      await expect(applicant(rejected)).toHaveCount(0);
+      await expect(applicant(rejected).getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
     });
+    await rejectFirst();
     await t.soft("staff are told the rejection email did not send", () => shows("Application rejected, but the email did not send. Tell the member directly."));
     const afterReject = await waiting(t);
     await t.soft("the bell follows the list after a rejection", () => bell(`${afterReject} applications needing attention`));
+    await t.soft("a mistaken rejection can be undone", async () => {
+      await t.step("reopen the rejected application", async () => {
+        await applicant(rejected).getByRole("button", { name: "Reopen application" }).click({ timeout: 5_000 });
+        await expect(applicant(rejected).getByRole("button", { name: "Approve", exact: true })).toBeVisible();
+      });
+      expect(await t.sql("reopened", `select "membershipStatus" from "user" where email=$1`, [rejected]))
+        .toEqual([{ membershipStatus: "pending_approval" }]);
+      await rejectFirst();
+    });
 
     await t.step("delete the second applicant", async () => {
       await applicant(removed).getByRole("button", { name: "Delete account" }).click();
@@ -695,6 +705,22 @@ journeys.membership = async (t) => {
       await expect(page.getByText("Payment options have been emailed to the member.")).toBeVisible({ timeout: 30_000 });
     });
     await t.check("approved, with a Stripe customer", (await stored()).membershipStatus === "approved" && !!(await stored()).stripeCustomerId);
+
+    await t.soft("staff can change the plan before the member pays", async () => {
+      const application = page.locator('[data-slot="card"]').filter({ hasText: email });
+      await t.step("change the plan to Family", async () => {
+        await application.getByRole("combobox").click({ timeout: 5_000 });
+        await page.getByRole("option", { name: "Family Membership" }).click();
+        await application.getByRole("button", { name: "Change plan" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Change plan", exact: true }).click();
+        await expect(page.getByText("new payment options have been emailed")).toBeVisible({ timeout: 30_000 });
+      });
+      expect(await t.sql("changed plan",
+        `select u."approvedPlan", s.plan, s.status from "user" u join subscription s on s."referenceId"=u.id where u.email=$1`, [email]))
+        .toEqual([{ approvedPlan: "family-membership", plan: "family-membership", status: "incomplete" }]);
+      const open = await stripe.checkout.sessions.list({ customer: (await stored()).stripeCustomerId, status: "open" });
+      expect(open.data.length, "only the new Checkout Session stays open").toBe(1);
+    });
 
     await t.soft("the approval email fits a 640px screen", async () => {
       const list = await resend.emails.list({ limit: 20 });

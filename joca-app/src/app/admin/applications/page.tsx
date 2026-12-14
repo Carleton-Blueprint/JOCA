@@ -21,6 +21,7 @@ async function ApplicationsList() {
       OR: [
         { membershipStatus: MEMBERSHIP_STATUS.PENDING_APPROVAL },
         { membershipStatus: MEMBERSHIP_STATUS.APPROVED },
+        { membershipStatus: MEMBERSHIP_STATUS.REJECTED },
       ],
     },
     orderBy: { createdAt: "asc" },
@@ -46,7 +47,7 @@ async function ApplicationsList() {
   });
   const activeUserIds = new Set(activeSubs.map((s) => s.referenceId));
 
-  const applicants = users
+  const cards = users
     .map((user) => ({
       id: user.id,
       firstName: user.firstName,
@@ -58,13 +59,18 @@ async function ApplicationsList() {
       membershipStatus: user.membershipStatus,
       createdAt: user.createdAt.toISOString(),
       hasActiveSubscription: activeUserIds.has(user.id),
-    }))
-    .filter(
-      (user) =>
-        user.membershipStatus === MEMBERSHIP_STATUS.PENDING_APPROVAL ||
-        (user.membershipStatus === MEMBERSHIP_STATUS.APPROVED &&
-          !user.hasActiveSubscription),
-    );
+    }));
+
+  const applicants = cards.filter(
+    (user) =>
+      user.membershipStatus === MEMBERSHIP_STATUS.PENDING_APPROVAL ||
+      (user.membershipStatus === MEMBERSHIP_STATUS.APPROVED &&
+        !user.hasActiveSubscription),
+  );
+  // Listed apart so a mistaken rejection can be reopened.
+  const rejected = cards.filter(
+    (user) => user.membershipStatus === MEMBERSHIP_STATUS.REJECTED,
+  );
 
   const pendingCount = applicants.filter(
     (a) => a.membershipStatus === MEMBERSHIP_STATUS.PENDING_APPROVAL,
@@ -108,6 +114,21 @@ async function ApplicationsList() {
             />
           ))}
         </div>
+      )}
+
+      {rejected.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-xl font-semibold">Rejected</h2>
+          <div className="grid gap-6 md:grid-cols-2">
+            {rejected.map((applicant) => (
+              <ApplicationCard
+                key={applicant.id}
+                applicant={applicant}
+                etransferEnabled={etransferEnabled}
+              />
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

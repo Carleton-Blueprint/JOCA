@@ -19,6 +19,8 @@ Object.assign(process.env, {
 const outside = { stripe: "ok", price: "ok", email: "ok" };
 const sent: string[] = [];
 const checkouts: { id: string; customer: string; status: "open" | "expired" }[] = [];
+// Customers Stripe already holds an active subscription for.
+const paidCustomers = new Set<string>();
 
 class FakeStripe {
   customers = {
@@ -27,6 +29,18 @@ class FakeStripe {
       return { id: `cus_fake_${crypto.randomUUID()}` };
     },
     update: async () => ({}),
+  };
+  // Like the SDK's list: awaitable, and async iterable.
+  subscriptions = {
+    list: ({ customer, status }: { customer: string; status: string }) => {
+      const data = status === "active" && paidCustomers.has(customer) ? [{ id: "sub_fake_paid" }] : [];
+      return Object.assign(Promise.resolve({ data }), {
+        async *[Symbol.asyncIterator]() {
+          yield* data;
+        },
+      });
+    },
+    cancel: async () => ({}),
   };
   prices = { list: async () => ({ data: outside.price === "ok" ? [{ id: "price_fake" }] : [] }) };
   checkout = {
@@ -65,6 +79,8 @@ let prisma: any;
 let approve: (params: { userId: string; planId: string }) => Promise<unknown>;
 let reject: (params: { userId: string }) => Promise<unknown>;
 let confirmEtransfer: (params: { userId: string }) => Promise<unknown>;
+let reopen: (params: { userId: string }) => Promise<unknown>;
+let changePlan: (params: { userId: string; planId: string }) => Promise<unknown>;
 const created: string[] = [];
 
 beforeAll(async () => {
@@ -73,6 +89,8 @@ beforeAll(async () => {
   approve = rules.approveMembershipApplication;
   reject = rules.rejectMembershipApplication;
   confirmEtransfer = rules.confirmEtransferPayment;
+  reopen = rules.reopenMembershipApplication;
+  changePlan = rules.changeApprovedPlan;
 });
 afterAll(async () => {
   await prisma.subscription.deleteMany({ where: { referenceId: { in: created } } });
@@ -141,6 +159,48 @@ test("a failed approval puts an earlier subscription back", async () => {
   const { updatedAt: _, ...after } = await subscriptionOf(user.id);
   const { updatedAt: __, ...before } = earlier;
   expect(after).toEqual({ ...before, stripeCustomerId: after.stripeCustomerId });
+});
+
+test("a rejected application can be reopened and then approved", async () => {
+  const user = await applicant();
+  await reject({ userId: user.id });
+  await reopen({ userId: user.id });
+  expect(await stored(user.id)).toEqual(pending);
+  await approveIt(user.id);
+  expect(await stored(user.id)).toEqual({ membershipStatus: "approved", approvedPlan: "general-membership" });
+  await expect(reopen({ userId: user.id })).rejects.toThrow("Only a rejected application");
+});
+
+const toFamily = (userId: string) => changePlan({ userId, planId: "family-membership" });
+
+test("changing an approved plan replaces the checkout", async () => {
+  const user = await applicant();
+  await approveIt(user.id);
+  const [old] = await openCheckouts(user.id);
+  expect(await toFamily(user.id)).toEqual({ emailSent: true });
+  expect(await stored(user.id)).toEqual({ membershipStatus: "approved", approvedPlan: "family-membership" });
+  expect((await subscriptionOf(user.id)).plan).toBe("family-membership");
+  expect(old.status).toBe("expired");
+  expect(await openCheckouts(user.id)).toHaveLength(1);
+});
+
+test("a plan change whose email is refused keeps the old plan", async () => {
+  const user = await applicant();
+  await approveIt(user.id);
+  outside.email = "rejected";
+  await expect(toFamily(user.id)).rejects.toThrow("did not send");
+  expect(await stored(user.id)).toEqual({ membershipStatus: "approved", approvedPlan: "general-membership" });
+  expect((await subscriptionOf(user.id)).plan).toBe("general-membership");
+});
+
+test("the plan cannot be changed once the member has paid", async () => {
+  const user = await applicant();
+  await approveIt(user.id);
+  const { stripeCustomerId } = await prisma.user.findUnique({ where: { id: user.id } });
+  paidCustomers.add(stripeCustomerId);
+  await expect(toFamily(user.id)).rejects.toThrow("already has a payment");
+  await confirmEtransfer({ userId: user.id });
+  await expect(toFamily(user.id)).rejects.toThrow("active membership");
 });
 
 test("a decided application cannot be approved twice", async () => {
