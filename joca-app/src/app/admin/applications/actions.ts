@@ -43,12 +43,14 @@ export async function adminApproveApplicationAction(
   }
 
   try {
-    await approveMembershipApplication({ userId, planId });
+    const { emailSent } = await approveMembershipApplication({ userId, planId });
     revalidatePath("/admin/applications");
     return {
       ok: true,
-      message:
-        "Application approved. Payment options have been emailed to the member.",
+      emailFailed: !emailSent,
+      message: emailSent
+        ? "Application approved. Payment options have been emailed to the member."
+        : "Application approved, but no email was sent. Tell the member to sign in and pay from the Payment page.",
     };
   } catch (error) {
     return {

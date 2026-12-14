@@ -308,12 +308,12 @@ async function sendApprovalEmail(
   user: { id: string; email: string; name: string; firstName: string },
   planId: MembershipPlanId,
   checkoutUrl: string,
-): Promise<void> {
+): Promise<boolean> {
   if (!resend) {
     console.warn(
       `[membership] Resend not configured; skipped approval email for user ${user.id}.`,
     );
-    return;
+    return false;
   }
 
   const etransfer = getEtransferInstructions();
@@ -335,6 +335,7 @@ async function sendApprovalEmail(
   if (error) {
     throw new Error(`The approval email did not send: ${error.message}`);
   }
+  return true;
 }
 
 /**
@@ -387,7 +388,7 @@ async function undoApprovalCheckout(
 export async function approveMembershipApplication(params: {
   userId: string;
   planId: string;
-}): Promise<{ checkoutUrl: string }> {
+}): Promise<{ checkoutUrl: string; emailSent: boolean }> {
   if (!isMembershipPlanId(params.planId)) {
     throw new Error("Invalid membership plan");
   }
@@ -428,8 +429,8 @@ export async function approveMembershipApplication(params: {
       userId: user.id,
       planId: params.planId,
     });
-    await sendApprovalEmail(user, params.planId, checkoutUrl);
-    return { checkoutUrl };
+    const emailSent = await sendApprovalEmail(user, params.planId, checkoutUrl);
+    return { checkoutUrl, emailSent };
   } catch (error) {
     // Undo the decision, otherwise staff can never approve this person again.
     await prisma.user.update({

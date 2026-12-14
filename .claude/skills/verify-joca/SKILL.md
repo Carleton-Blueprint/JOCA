@@ -83,6 +83,14 @@ bun test ./.claude/skills/verify-joca/helpers/seed.test.ts
 
 Run it with the instance up after touching `prisma/seed.ts`. It reseeds the throwaway database and checks that stored ballots survive.
 
+### No-Resend test
+
+```bash
+bun test ./.claude/skills/verify-joca/helpers/no-resend.test.ts
+```
+
+Run it with the instance up after touching the approval flow. It covers local development with no `RESEND_API_KEY`.
+
 ## Evidence
 
 Everything lands in `.claude/skills/verify-joca/evidence/<timestamp>-<commit>-<mode>/`:

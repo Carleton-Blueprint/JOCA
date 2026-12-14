@@ -277,7 +277,8 @@ export function ApproveMembershipForm({
                     const result = await approveMembershipAction(fd);
                     if (result.ok) {
                       setStatus(MEMBERSHIP_STATUS.APPROVED);
-                      setMessage(result.message);
+                      // Red, not green, when staff still have to tell the member.
+                      (result.emailFailed ? setError : setMessage)(result.message);
                       notifyMembershipChanged();
                     } else {
                       setError(result.message);

@@ -35,9 +35,10 @@ export async function notifyJocaOfMembershipApplication(
 
   const approveUrl = getApproveMembershipUrl(user.id);
 
+  // Only development runs without Resend, so the link staff would be emailed goes here.
   if (!resend) {
     console.warn(
-      `[membership] Resend not configured; skipped staff notification for user ${user.id} (${user.email}).`,
+      `[membership] Resend not configured; skipped staff notification for user ${user.id} (${user.email}). Review it at ${approveUrl}`,
     );
     return;
   }

@@ -62,14 +62,16 @@ export async function approveMembershipAction(
   }
 
   try {
-    await approveMembershipApplication({
+    const { emailSent } = await approveMembershipApplication({
       userId: gate.userId,
       planId,
     });
     return {
       ok: true,
-      message:
-        "Application approved. Payment options (card and Interac e-Transfer, if configured) have been emailed to the member.",
+      emailFailed: !emailSent,
+      message: emailSent
+        ? "Application approved. Payment options (card and Interac e-Transfer, if configured) have been emailed to the member."
+        : "Application approved, but no email was sent. Tell the member to sign in and pay from the Payment page.",
     };
   } catch (error) {
     const message =
