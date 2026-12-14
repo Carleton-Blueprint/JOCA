@@ -542,6 +542,43 @@ const journeys = {
     await redirectStaysHome(t);
   },
 
+  async "signup-again"(t) {
+    const email = `verify-${Date.now()}@example.com`;
+    const signUpElsewhere = async () => {
+      const context = await browser.newContext();
+      const page = await context.newPage();
+      await signUp({ page, step: (_, action) => action() }, email, PASSWORD);
+      await context.close();
+    };
+    const rows = () => t.sql("rows for the email",
+      `select u.id, u."membershipStatus", s.status subscription from "user" u
+       left join subscription s on s."referenceId"=u.id where u.email=$1`, [email]);
+
+    await t.step("sign up, then sign up again", async () => {
+      await signUpElsewhere();
+    });
+    const [first] = await rows();
+    await signUpElsewhere();
+    const [second] = await rows();
+    await t.check("an untouched unverified sign-up is replaced", second.id !== first.id);
+
+    // Staff can only approve an unverified account when verification is skipped, so the database is told.
+    await db.query(`update "user" set "membershipStatus"='approved', "approvedPlan"='general-membership' where id=$1`, [second.id]);
+    t.note("- precondition written to the throwaway database: unverified account approved");
+    await signUpElsewhere();
+    const [approved] = await rows();
+    await t.soft("an approved account survives another sign-up", async () =>
+      expect(approved).toEqual({ id: second.id, membershipStatus: "approved", subscription: null }));
+
+    await db.query(`update "user" set "membershipStatus"='pending_approval', "approvedPlan"=null where id=$1`, [approved.id]);
+    await db.query(`insert into subscription (id, plan, "referenceId", status, "updatedAt")
+      values ($1, 'general-membership', $2, 'active', now())`, [`sub-${approved.id}`, approved.id]);
+    t.note("- precondition written to the throwaway database: the account has a subscription");
+    await signUpElsewhere();
+    await t.soft("an account with a subscription survives another sign-up", async () =>
+      expect((await rows())[0]).toMatchObject({ id: approved.id, subscription: "active" }));
+  },
+
   async signup(t) {
     const { page } = t;
     const email = `verify-${Date.now()}@example.com`;
@@ -726,7 +763,7 @@ const MODES = {
   "date-hydration": ["demo", "site"],
   elections: ["demo"],
   events: ["demo", "site"],
-  signup: ["site"],
+  signup: ["site"], "signup-again": ["site"],
   "login-redirect": ["site"],
   "staff-admin": ["site"],
   applications: ["site"],

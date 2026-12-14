@@ -107,28 +107,18 @@ export const auth = betterAuth({
         const body = ctx.body as { email?: string } | undefined;
         const email = body?.email;
         if (email) {
-          // If a previous unverified signup exists for this email, remove it
-          // so the real owner can always sign up. Verified accounts are left
-          // untouched so "email already in use" still fires for them.
-          const existing = await prisma.user.findUnique({
-            where: { email },
-            select: { id: true, emailVerified: true },
+          // Replace an untouched unverified signup, so the real owner can always
+          // sign up. Anything else stays: this request comes from someone who has
+          // not proved they own the address.
+          await prisma.user.deleteMany({
+            where: {
+              email,
+              emailVerified: false,
+              membershipStatus: MEMBERSHIP_STATUS.PENDING_APPROVAL,
+              stripeCustomerId: null,
+              subscription: { is: null },
+            },
           });
-          if (existing && !existing.emailVerified) {
-            await prisma.user
-              .delete({ where: { id: existing.id } })
-              .catch((error) => {
-                if (error.code !== "P2025") {
-                  // Prisma P2025 - record not found (shallow this error)
-                  console.error(
-                    "Error deleting existing unverified signup: ",
-                    error,
-                  );
-                  throw error;
-                }
-                // Record already deleted by concurrent request - safe to proceed
-              });
-          }
         }
       }
     }),
