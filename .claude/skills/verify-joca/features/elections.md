@@ -9,6 +9,7 @@ A member with an active subscription browses ballots and votes once in each.
 - `VOTE-3` vote with confirmation, stored once
 - `VOTE-4` voted state survives reload
 - `VOTE-5` a second tab that still offers the ballot cannot add a vote
+- `VOTE-6` a candidate removed mid-vote gives a message to reload, and no vote
 
 ## How to get to it (user POV)
 
@@ -26,10 +27,13 @@ Preconditions: demo mode. Command: `drive.mjs elections`.
 - **Second tab.** Open `/elections` in another tab before voting. After the vote, submit there too. The toast says "You have already voted in this election." and the database still has one vote.
 - **Reload.** The button stays disabled.
 
+Command: `drive.mjs vote-stale-ballot` (`VOTE-6`). A database trigger removes the chosen candidate inside the insert, and the failed vote rolls the removal back.
+
 ## Gotchas
 
 - A card is `getByTestId("elections-content").locator("> div").filter({ hasText: title })`.
 - The demo login clears votes, so it gives a clean ballot without a restart.
-- A production build hides the message of anything a server action throws. `voteForCandidate` returns its refusals as `{ error }` for that reason. A toast reading `Minified React error #441` means a refusal is thrown again.
+- A production build hides the message of anything a server action throws. `voteForCandidate` returns its refusals as `{ error }` for that reason. A toast reading "Failed to submit vote." means the action threw.
 - The demo login lands on `/elections`, so the header link is not driven.
 - Closed or upcoming voting windows and unpaid members are not driven. The seed has neither.
+- `bun test ./.claude/skills/verify-joca/helpers/seed.test.ts` checks that reseeding keeps a removed candidate who has votes. See [SKILL.md](../SKILL.md).

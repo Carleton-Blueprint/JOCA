@@ -57,15 +57,15 @@ node .claude/skills/verify-joca/helpers/drive.mjs elections events
 
 | Mode | Journeys |
 |------|----------|
-| `up` | `demo-login`, `demo-lockdown`, `events`, `elections` |
-| `up site` | `signup`, `staff-admin`, `applications`, `events` |
+| `up` | `demo-login`, `demo-lockdown`, `security-headers`, `events`, `date-hydration`, `elections`, `vote-stale-ballot` |
+| `up site` | `signup`, `signup-again`, `signup-takeover`, `login-redirect`, `payment-pending`, `applications`, `staff-admin`, `admin-dates`, `events`, `date-hydration` |
 | `up services` | `membership` |
 
 `all` runs the journeys for the current mode and prints the ones it left out. Each gets a fresh browser context. They share one database, so restart the instance before trusting a rerun that depends on clean data.
 
 Pick the journeys from [features/README.md](features/README.md). A change to shared code (auth, header, layout, Prisma schema) needs `all` in the demo and site modes, and `membership` too if it can affect payment.
 
-For behaviour no journey covers, add one to `journeys` in `helpers/drive.mjs`. Use `t.step` for user actions, `t.check` for assertions, `t.soft` for assertions that should not stop the journey and `t.sql` for read-only queries. `verifiedApplicant(t)` makes a verified member by opening a verification link signed with this run's secret. Prefer roles, labels and `data-testid` over CSS. Do not reach for server actions or write to the database to set up a state the UI can produce.
+For behaviour no journey covers, add one to `journeys` in `helpers/drive.mjs`. Use `t.step` for user actions, `t.check` for assertions, `t.soft` for assertions that should not stop the journey and `t.sql` for read-only queries. `verifiedApplicant(t)` makes a verified member by opening a verification link signed with this run's secret and entering the password. In `services` mode `membership` opens the link from the email Resend accepted. Prefer roles, labels and `data-testid` over CSS. Do not reach for server actions or write to the database to set up a state the UI can produce.
 
 ### Approval test
 

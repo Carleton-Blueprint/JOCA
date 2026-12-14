@@ -256,6 +256,9 @@ const journeys = {
       expect(await sessions()).toBe(before);
     });
     await context.close();
+    await t.soft("the server sends no verification email", async () => {
+      expect(await post("/api/auth/send-verification-email", { email })).toBe(403);
+    });
     await t.step("sign out", async () => {
       expect(await post("/api/auth/sign-out", {})).toBe(200);
     });
@@ -642,6 +645,20 @@ const journeys = {
       expect(new URL(page.url()).origin).toBe(new URL(BASE).origin);
     });
     await redirectStaysHome(t);
+    await t.soft("confirming an email from an off-site callbackURL stays on the app", async () => {
+      const applicant = `verify-${Date.now()}-confirm@example.com`;
+      await page.context().clearCookies();
+      await signUp(t, applicant, PASSWORD);
+      const link = verificationLink(applicant)
+        .replace("/api/auth/verify-email", "/email-verification/confirm")
+        .replace("callbackURL=/pending", "callbackURL=/%5Cevil.example/");
+      await t.step("open the confirmation page with an off-site callbackURL", async () => {
+        await page.goto(link);
+        await confirmPassword(page, PASSWORD);
+        await page.waitForURL((url) => url.pathname !== "/email-verification/confirm");
+      });
+      expect(page.url()).toBe(`${BASE}/pending`);
+    });
   },
 
   async "signup-again"(t) {
@@ -1005,12 +1022,16 @@ const browser = await chromium.launch();
 const summary = [`# Verification ${stamp}`, "", `commit ${state.commit}, ${mode} mode, ${state.baseURL}`, ""];
 let failed = false;
 
-for (const name of names) {
+for (const [index, name] of names.entries()) {
   const dir = path.join(EVIDENCE, name);
   fs.mkdirSync(dir, { recursive: true });
   const log = [];
   const note = (line) => log.push(line);
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  // The app's rate limit counts per client address and forgets only after a quiet minute, so a
+  // whole run from one address is refused partway. Not in services mode: its one journey visits
+  // Stripe, which an extra header would break.
+  const address = mode === "services" ? {} : { extraHTTPHeaders: { "x-forwarded-for": `10.0.0.${index + 1}` } };
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...address });
   const page = await context.newPage();
   page.setDefaultTimeout(20_000);
   page.on("console", (m) => m.type() === "error" && note(`- browser console error: ${m.text()}`));

@@ -9,6 +9,8 @@ Anyone can browse events, search them, filter by category, save them and open th
 - `EVT-3` category filter
 - `EVT-4` details dialog
 - `EVT-5` save, show saved, unsave
+- `EVT-6` time and location are spaced apart
+- `EVT-7` every browser locale shows the date the server rendered, without a hydration error
 
 ## How to get to it (user POV)
 
@@ -25,8 +27,11 @@ Preconditions: baseline only, signed out. Command: `drive.mjs events`.
 - **Empty state.** Search `zzzz`. "No events found" appears.
 - **Details.** Clear, click **All**, open the first **View details**. A dialog with "Location:" appears. Escape closes it.
 
+Command: `drive.mjs date-hydration` (`EVT-7`, demo and site modes). It opens `/events` in en-CA, en-US and fr-CA browsers.
+
 ## Gotchas
 
 - Saved events live in the browser's `localStorage`, not the account. Another browser starts empty.
 - The filter and the card button are both named **Saved**. The filter is the one with `aria-pressed`.
-- The list is cached (`"use cache"`, `cacheLife("hours")`), so a changed row can take an hour to show. Restart the instance to see it at once.
+- The list is cached (`"use cache"`, `cacheLife("hours")`), so a changed row is not shown at once. `down` deletes the database and `up` seeds a new one.
+- Past events stay listed.
