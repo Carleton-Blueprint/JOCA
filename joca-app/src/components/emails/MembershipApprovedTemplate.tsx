@@ -73,7 +73,8 @@ export const MembershipApprovedTemplate = ({
               If the button does not work, copy and paste this link into your
               browser:
               <br />
-              {checkoutUrl}
+              {/* An unbroken Stripe link stretches the email and pushes the button off screen. */}
+              <span className="break-all">{checkoutUrl}</span>
             </Text>
 
             {etransferEmail && (
@@ -111,5 +112,3 @@ export const MembershipApprovedTemplate = ({
     </Html>
   );
 };
-
-export default MembershipApprovedTemplate;

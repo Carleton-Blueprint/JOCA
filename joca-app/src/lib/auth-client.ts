@@ -4,21 +4,9 @@ import { inferAdditionalFields } from "better-auth/client/plugins";
 import { stripeClient } from "@better-auth/stripe/client";
 import type { auth } from "@/lib/auth";
 
-// BetterAuth React Hooks
-//Exported specific methods from auth-client instantiation
-
-export const {
-  signIn,
-  signUp,
-  signOut,
-  useSession,
-  sendVerificationEmail,
-  updateUser,
-  changePassword,
-  deleteUser,
-  subscription,
-} = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_BETTER_AUTH_URL || "http://localhost:3000",
+const client = createAuthClient({
+  // Unset, Better Auth uses the origin of the page, which is right for this app.
+  baseURL: process.env.NEXT_PUBLIC_BETTER_AUTH_URL,
   plugins: [
     inferAdditionalFields<typeof auth>(),
     stripeClient({
@@ -27,10 +15,22 @@ export const {
   ],
 });
 
+export const {
+  signIn,
+  signUp,
+  signOut,
+  sendVerificationEmail,
+  verifyEmail,
+  updateUser,
+  changePassword,
+  deleteUser,
+  subscription,
+} = client;
+
 // Returns isPending: true only on the initial load, not on background re-fetches.
 // Prevents loader flickers when the session re-validates on window focus.
 export function useSessionReady() {
-  const session = useSession();
+  const session = client.useSession();
   const [initialized, setInitialized] = useState(!session.isPending);
   if (!initialized && !session.isPending) setInitialized(true);
   return { ...session, isPending: !initialized && session.isPending };

@@ -1,5 +1,5 @@
 ADR 0005: Hosting and Deployment Infrastructure
-Status: Accepted
+Status: Accepted for Vercel. The Strapi Cloud half is superseded; there is no separate CMS.
 
 Context: The project needs a reliable, "zero-maintenance" infrastructure that a student-led team can hand over to the JOCA board easily.
 

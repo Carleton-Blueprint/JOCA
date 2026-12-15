@@ -67,16 +67,18 @@ export const ElectionCard = ({
     if (!selectedCandidate) return;
     setVoting(true);
     try {
-      await voteForCandidate(selectedCandidate.id, election.id);
+      const result = await voteForCandidate(selectedCandidate.id, election.id);
+      if ("error" in result) {
+        toast.error(result.error);
+        return;
+      }
       setConfirming(false);
       setOpen(false);
       setHasVoted(true);
       router.refresh();
       toast.success("Vote submitted successfully");
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to submit vote.",
-      );
+    } catch {
+      toast.error("Failed to submit vote.");
     } finally {
       setVoting(false);
     }

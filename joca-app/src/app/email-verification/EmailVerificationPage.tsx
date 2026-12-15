@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useIsMounted } from "@/lib/use-is-mounted";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { sendVerificationEmail, useSession } from "@/lib/auth-client";
+import { sendVerificationEmail, useSessionReady } from "@/lib/auth-client";
 import { toast } from "sonner";
 import { Loader } from "@/components/ui/loader";
 import Link from "next/link";
@@ -31,7 +31,7 @@ export const EmailVerification = ({
   const [cooldown, setCooldown] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const isMounted = useIsMounted();
-  const { data: session } = useSession();
+  const { data: session } = useSessionReady();
 
   useEffect(() => {
     setCooldown(getSecondsRemaining());
@@ -88,12 +88,11 @@ export const EmailVerification = ({
           <h1 className="text-4xl font-bold text-center">Email Verification</h1>
           <p className="text-lg text-primary">Hello {name},</p>
           <p className="text-lg text-center">
-            Thank you for signing up for JOCA. A verification email has been
-            sent to your email address. It will expire in 1 hour.
+            Thank you for signing up for JOCA. Check your inbox for a
+            verification link. It expires in 1 hour.
           </p>
           <p className="text-lg text-center">
-            If you need to resend the verification email, please click the
-            button below.
+            If nothing arrives, use the button below to send it again.
           </p>
           <Button
             variant="outline"

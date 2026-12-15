@@ -5,12 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Loading from "../loading";
 import { isDemoMode } from "@/lib/demo";
-
-/** Only same-origin relative paths (blocks open redirects). */
-function safeRedirectPath(value: string | undefined): string | null {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
-  return value;
-}
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 async function LoginGate({
   searchParams,

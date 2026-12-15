@@ -7,6 +7,33 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // eslint-plugin-react's version auto-detect calls context.getFilename, which ESLint 10 removed.
   { settings: { react: { version: "19.2" } } },
+  {
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@prisma/client",
+              message: 'Import the Prisma client from "@/lib/prisma".',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    ignores: ["src/lib/demo.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "MemberExpression[property.name='DEMO_MODE']",
+          message: 'Use isDemoMode() from "@/lib/demo".',
+        },
+      ],
+    },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

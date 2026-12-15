@@ -10,8 +10,8 @@ import {
 } from "@/lib/membership-checkout";
 import { isMembershipPlanId } from "@/lib/membership-plans";
 
-export type ApproveActionResult =
-  | { ok: true; message: string }
+type ApproveActionResult =
+  | { ok: true; message: string; emailFailed?: boolean }
   | { ok: false; message: string };
 
 /**
@@ -62,14 +62,16 @@ export async function approveMembershipAction(
   }
 
   try {
-    await approveMembershipApplication({
+    const { emailSent } = await approveMembershipApplication({
       userId: gate.userId,
       planId,
     });
     return {
       ok: true,
-      message:
-        "Application approved. Payment options (card and Interac e-Transfer, if configured) have been emailed to the member.",
+      emailFailed: !emailSent,
+      message: emailSent
+        ? "Application approved. Payment options (card and Interac e-Transfer, if configured) have been emailed to the member."
+        : "Application approved, but no email was sent. Tell the member to sign in and pay from the Payment page.",
     };
   } catch (error) {
     const message =
@@ -87,10 +89,15 @@ export async function rejectMembershipAction(
   if (!gate.ok) return gate;
 
   try {
-    await rejectMembershipApplication({ userId: gate.userId });
+    const { emailSent } = await rejectMembershipApplication({
+      userId: gate.userId,
+    });
     return {
       ok: true,
-      message: "Application rejected. The member has been notified by email.",
+      emailFailed: !emailSent,
+      message: emailSent
+        ? "Application rejected. The member has been notified by email."
+        : "Application rejected, but the email did not send. Tell the member directly.",
     };
   } catch (error) {
     const message =

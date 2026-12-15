@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { formatDateTime } from "@/lib/utils";
 import { isJocaAdminEmail } from "@/lib/joca-admin";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,7 @@ async function MembersListContent({
     requestedPlan: user.requestedPlan,
     approvedPlan: user.approvedPlan,
     membershipStatus: user.membershipStatus,
-    createdAt: user.createdAt.toISOString(),
+    createdAtLabel: formatDateTime(user.createdAt),
     subscriptionStatus: user.subscription?.status ?? null,
     isStaffAdmin: isJocaAdminEmail(user.email),
   }));

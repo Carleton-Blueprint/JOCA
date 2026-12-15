@@ -40,7 +40,6 @@ export function FlippingCard({
           className
         )}
       >
-        {/* Front Face */}
         <div className="absolute inset-0 h-full w-full [transform:rotateY(0deg)] rounded-[inherit] bg-white text-neutral-950 [backface-visibility:hidden] [transform-style:preserve-3d] dark:bg-zinc-950 dark:text-neutral-50">
           <div className="relative h-full w-full overflow-hidden rounded-[inherit] pb-10 [transform:translateZ(70px)_scale(.93)]">
             {frontContent}
@@ -49,7 +48,6 @@ export function FlippingCard({
             </span>
           </div>
         </div>
-        {/* Back Face */}
         <div className="absolute inset-0 h-full w-full [transform:rotateY(180deg)] rounded-[inherit] bg-white text-neutral-950 [backface-visibility:hidden] [transform-style:preserve-3d] dark:bg-zinc-950 dark:text-neutral-50">
           <div className="relative h-full w-full overflow-hidden rounded-[inherit] pb-10 [transform:translateZ(70px)_scale(.93)]">
             {backContent}

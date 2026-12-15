@@ -35,15 +35,16 @@ export async function notifyJocaOfMembershipApplication(
 
   const approveUrl = getApproveMembershipUrl(user.id);
 
+  // Only development runs without Resend, so the link staff would be emailed goes here.
   if (!resend) {
     console.warn(
-      `[membership] Resend not configured; skipped staff notification for user ${user.id} (${user.email}).`,
+      `[membership] Resend not configured; skipped staff notification for user ${user.id} (${user.email}). Review it at ${approveUrl}`,
     );
     return;
   }
 
   try {
-    await resend.emails.send({
+    const { error } = await resend.emails.send({
       from: EMAIL_FROM,
       to: approvalsEmail,
       subject: `New JOCA membership application: ${user.firstName} ${user.lastName}`,
@@ -56,6 +57,7 @@ export async function notifyJocaOfMembershipApplication(
         approveUrl,
       }),
     });
+    if (error) throw new Error(error.message);
   } catch (error) {
     console.error(
       `[membership] Failed to notify JOCA of application for user ${userId}:`,

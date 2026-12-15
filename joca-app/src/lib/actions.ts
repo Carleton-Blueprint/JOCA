@@ -7,28 +7,30 @@ import { headers } from "next/headers";
 import { getElection } from "@/lib/content";
 import { isWithinVotingWindow } from "@/lib/utils";
 
+// Refusals are returned, not thrown: a production build hides the message of
+// anything a server action throws.
 export async function voteForCandidate(
   candidateId: string,
   electionId: string,
-): Promise<{ voteCount: number }> {
+): Promise<{ voteCount: number } | { error: string }> {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) throw new Error("You must be logged in to vote.");
+  if (!session?.user) return { error: "You must be logged in to vote." };
 
   const activeSubscription = await prisma.subscription.findFirst({
     where: { referenceId: session.user.id, status: "active" },
   });
   if (!activeSubscription)
-    throw new Error("An active membership is required to vote.");
+    return { error: "An active membership is required to vote." };
 
   const election = await getElection(electionId);
-  if (!election) throw new Error("Election not found.");
+  if (!election) return { error: "Election not found." };
 
   if (!isWithinVotingWindow(election.votingDateStart, election.votingDateEnd)) {
-    throw new Error("Voting is closed for this election.");
+    return { error: "Voting is closed for this election." };
   }
 
   if (!election.candidates.some((c) => c.id === candidateId)) {
-    throw new Error("Selected candidate is not part of this election.");
+    return { error: "Selected candidate is not part of this election." };
   }
 
   const userId = session.user.id;
@@ -44,16 +46,16 @@ export async function voteForCandidate(
       },
     });
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      /* P2002: Unique constraint violation: When you attempt to create/update a record
-      that would result in duplicate entries
-      In this case, the unique constraint is on the combination of userId and electionId 
-      (voting more than once on the same user)
-      */
-      error.code === "P2002"
-    ) {
-      throw new Error("You have already voted in this election.");
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      if (error.code === "P2002") {
+        return { error: "You have already voted in this election." };
+      }
+      // Foreign key: the candidate or election was removed after the checks above.
+      if (error.code === "P2003") {
+        return {
+          error: "This election changed. Please reload and vote again.",
+        };
+      }
     }
     throw error;
   }

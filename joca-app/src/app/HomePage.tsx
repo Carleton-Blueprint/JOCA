@@ -23,7 +23,7 @@ const GradientSlideButton = dynamic(() =>
   ),
 );
 
-export const products = Array.from({ length: 15 }, (_, index) => ({
+const products = Array.from({ length: 15 }, (_, index) => ({
   title: `Joca${index + 1}`,
   thumbnail: `/joca${index + 1}.jpg`,
 }));

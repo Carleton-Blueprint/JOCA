@@ -47,5 +47,3 @@ export const MembershipRejectedTemplate = ({
     </Html>
   );
 };
-
-export default MembershipRejectedTemplate;

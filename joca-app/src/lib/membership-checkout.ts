@@ -1,6 +1,10 @@
 import Stripe from "stripe";
 import { randomUUID } from "crypto";
 import prisma from "@/lib/prisma";
+import type {
+  Subscription,
+  User,
+} from "../../prisma/generated/prisma/client";
 import {
   getPlanLabel,
   isMembershipPlanId,
@@ -15,10 +19,10 @@ import { getEtransferInstructions } from "@/lib/membership-etransfer";
 import { isEmailVerificationSkipped } from "@/lib/email-verification";
 
 /** Marker on Subscription.billingInterval for manual Interac e-Transfer memberships. */
-export const ETRANSFER_BILLING_INTERVAL = "etransfer";
+const ETRANSFER_BILLING_INTERVAL = "etransfer";
 
 /** Stripe Customer metadata flag: e-Transfer already activated this membership. */
-export const STRIPE_ETRANSFER_ACTIVE_META = "joca_etransfer_active";
+const STRIPE_ETRANSFER_ACTIVE_META = "joca_etransfer_active";
 
 const stripeClient = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -239,18 +243,19 @@ export async function createMembershipCheckoutUrl(params: {
     throw new Error("Email must be verified before checkout.");
   }
 
-  const planId = user.approvedPlan;
-  const customerId = await ensureStripeCustomer(user);
-  await setStripeEtransferActiveFlag(customerId, false);
-  const priceId = await resolvePriceId(planId);
-
   const existing = await prisma.subscription.findUnique({
     where: { referenceId: user.id },
   });
 
+  // Refuse before touching Stripe: this member may have just paid by e-Transfer.
   if (existing?.status === "active") {
     throw new Error("User already has an active subscription");
   }
+
+  const planId = user.approvedPlan;
+  const customerId = await ensureStripeCustomer(user);
+  await setStripeEtransferActiveFlag(customerId, false);
+  const priceId = await resolvePriceId(planId);
 
   let subscriptionId: string;
   if (existing) {
@@ -308,12 +313,12 @@ async function sendApprovalEmail(
   user: { id: string; email: string; name: string; firstName: string },
   planId: MembershipPlanId,
   checkoutUrl: string,
-): Promise<void> {
+): Promise<boolean> {
   if (!resend) {
     console.warn(
       `[membership] Resend not configured; skipped approval email for user ${user.id}.`,
     );
-    return;
+    return false;
   }
 
   const etransfer = getEtransferInstructions();
@@ -335,12 +340,107 @@ async function sendApprovalEmail(
   if (error) {
     throw new Error(`The approval email did not send: ${error.message}`);
   }
+  return true;
+}
+
+/**
+ * Emails that follow a decision which stands either way. Returns false rather
+ * than throwing, so staff are told to follow up instead of seeing a failure.
+ */
+async function sendNotice(
+  userId: string,
+  email: Parameters<NonNullable<typeof resend>["emails"]["send"]>[0],
+): Promise<boolean> {
+  if (!resend) return false;
+  try {
+    const { error } = await resend.emails.send(email);
+    if (!error) return true;
+    console.error(`[membership] Email for user ${userId} did not send: ${error.message}`);
+  } catch (error) {
+    console.error(`[membership] Email for user ${userId} did not send:`, error);
+  }
+  return false;
+}
+
+/**
+ * Removes what a failed approval left behind: its Subscription row and Checkout
+ * Session. The Stripe customer stays, because the next attempt reuses it.
+ */
+async function undoApprovalCheckout(
+  userId: string,
+  previous: Subscription | null,
+): Promise<void> {
+  if (previous) {
+    await prisma.subscription.update({
+      where: { id: previous.id },
+      data: previous,
+    });
+  } else {
+    await prisma.subscription.deleteMany({
+      where: { referenceId: userId, status: "incomplete" },
+    });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { stripeCustomerId: true },
+  });
+  if (user?.stripeCustomerId) {
+    await expireOpenCheckoutSessions(user.stripeCustomerId);
+  }
+}
+
+/**
+ * Records `planId` as approved and emails payment options. If that fails, the
+ * user and their subscription go back to how they were.
+ */
+async function approveAndSendPaymentOptions(
+  user: User,
+  planId: MembershipPlanId,
+): Promise<{ checkoutUrl: string; emailSent: boolean }> {
+  const previousSubscription = await prisma.subscription.findUnique({
+    where: { referenceId: user.id },
+  });
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      approvedPlan: planId,
+      membershipStatus: MEMBERSHIP_STATUS.APPROVED,
+    },
+  });
+
+  try {
+    const checkoutUrl = await createMembershipCheckoutUrl({
+      userId: user.id,
+      planId,
+    });
+    const emailSent = await sendApprovalEmail(user, planId, checkoutUrl);
+    return { checkoutUrl, emailSent };
+  } catch (error) {
+    // Undo the decision, otherwise staff can never approve this person again.
+    await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        membershipStatus: user.membershipStatus,
+        approvedPlan: user.approvedPlan,
+      },
+    });
+    // A failed cleanup must not replace the error staff need to see.
+    await undoApprovalCheckout(user.id, previousSubscription).catch((cleanup) =>
+      console.error(
+        `[membership] Could not clean up after a failed approval of ${user.id}:`,
+        cleanup,
+      ),
+    );
+    throw error;
+  }
 }
 
 export async function approveMembershipApplication(params: {
   userId: string;
   planId: string;
-}): Promise<{ checkoutUrl: string }> {
+}): Promise<{ checkoutUrl: string; emailSent: boolean }> {
   if (!isMembershipPlanId(params.planId)) {
     throw new Error("Invalid membership plan");
   }
@@ -364,37 +464,72 @@ export async function approveMembershipApplication(params: {
     throw new Error("User already has an active membership");
   }
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      approvedPlan: params.planId,
-      membershipStatus: MEMBERSHIP_STATUS.APPROVED,
-    },
-  });
+  return approveAndSendPaymentOptions(user, params.planId);
+}
 
-  try {
-    const checkoutUrl = await createMembershipCheckoutUrl({
-      userId: user.id,
-      planId: params.planId,
+/**
+ * Moves an approved member who has not paid to another plan. Their old Checkout
+ * link stops working and new payment options are emailed.
+ */
+export async function changeApprovedPlan(params: {
+  userId: string;
+  planId: string;
+}): Promise<{ emailSent: boolean }> {
+  if (!isMembershipPlanId(params.planId)) {
+    throw new Error("Invalid membership plan");
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: params.userId } });
+  if (!user) throw new Error("User not found");
+
+  if (user.membershipStatus !== MEMBERSHIP_STATUS.APPROVED) {
+    throw new Error("Only an approved application has a plan to change.");
+  }
+  if (user.approvedPlan === params.planId) {
+    throw new Error("That is already the approved plan.");
+  }
+
+  const active = await prisma.subscription.findFirst({
+    where: { referenceId: user.id, status: "active" },
+  });
+  if (active) {
+    throw new Error("User already has an active membership");
+  }
+
+  if (user.stripeCustomerId) {
+    // Paid, but the webhook has not landed yet: a new link would charge twice.
+    const paid = await stripeClient.subscriptions.list({
+      customer: user.stripeCustomerId,
+      status: "active",
+      limit: 1,
     });
-    await sendApprovalEmail(user, params.planId, checkoutUrl);
-    return { checkoutUrl };
-  } catch (error) {
-    // Undo the decision, otherwise staff can never approve this person again.
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        membershipStatus: user.membershipStatus,
-        approvedPlan: user.approvedPlan,
-      },
-    });
-    throw error;
+    if (paid.data.length > 0) {
+      throw new Error("Stripe already has a payment from this member.");
+    }
+    await expireOpenCheckoutSessions(user.stripeCustomerId);
+    await cancelIncompleteStripeSubscriptions(user.stripeCustomerId);
+  }
+
+  const { emailSent } = await approveAndSendPaymentOptions(user, params.planId);
+  return { emailSent };
+}
+
+/** Returns a rejected application to the review queue, for a mistaken rejection. */
+export async function reopenMembershipApplication(params: {
+  userId: string;
+}): Promise<void> {
+  const { count } = await prisma.user.updateMany({
+    where: { id: params.userId, membershipStatus: MEMBERSHIP_STATUS.REJECTED },
+    data: { membershipStatus: MEMBERSHIP_STATUS.PENDING_APPROVAL },
+  });
+  if (count === 0) {
+    throw new Error("Only a rejected application can be reopened.");
   }
 }
 
 export async function rejectMembershipApplication(params: {
   userId: string;
-}): Promise<void> {
+}): Promise<{ emailSent: boolean }> {
   const user = await prisma.user.findUnique({ where: { id: params.userId } });
   if (!user) throw new Error("User not found");
 
@@ -422,16 +557,15 @@ export async function rejectMembershipApplication(params: {
     },
   });
 
-  if (resend) {
-    await resend.emails.send({
-      from: EMAIL_FROM,
-      to: user.email,
-      subject: "Update on your JOCA membership application",
-      react: MembershipRejectedTemplate({
-        username: user.firstName || user.name,
-      }),
-    });
-  }
+  const emailSent = await sendNotice(user.id, {
+    from: EMAIL_FROM,
+    to: user.email,
+    subject: "Update on your JOCA membership application",
+    react: MembershipRejectedTemplate({
+      username: user.firstName || user.name,
+    }),
+  });
+  return { emailSent };
 }
 
 /**
@@ -440,7 +574,7 @@ export async function rejectMembershipApplication(params: {
  */
 export async function confirmEtransferPayment(params: {
   userId: string;
-}): Promise<void> {
+}): Promise<{ emailSent: boolean }> {
   const user = await prisma.user.findUnique({ where: { id: params.userId } });
   if (!user) throw new Error("User not found");
 
@@ -501,15 +635,14 @@ export async function confirmEtransferPayment(params: {
     });
   }
 
-  if (resend) {
-    await resend.emails.send({
-      from: EMAIL_FROM,
-      to: user.email,
-      subject: "Your JOCA membership is now active",
-      react: MembershipActivatedTemplate({
-        username: user.firstName || user.name,
-        planLabel: getPlanLabel(user.approvedPlan),
-      }),
-    });
-  }
+  const emailSent = await sendNotice(user.id, {
+    from: EMAIL_FROM,
+    to: user.email,
+    subject: "Your JOCA membership is now active",
+    react: MembershipActivatedTemplate({
+      username: user.firstName || user.name,
+      planLabel: getPlanLabel(user.approvedPlan),
+    }),
+  });
+  return { emailSent };
 }

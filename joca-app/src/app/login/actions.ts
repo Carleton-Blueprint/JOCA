@@ -23,9 +23,9 @@ function demoPassword(): string {
 /**
  * Signs the visitor in as the shared demo member. Each call first converges
  * the account to an approved, paid member with no votes, so whatever an
- * earlier visitor changed (password, profile, votes, even deleting the
- * account) never blocks the next one. Every write is an upsert or a delete,
- * so concurrent calls land on the same state.
+ * earlier visitor changed (password, profile, votes) never blocks the next
+ * one. Every write is an upsert or a delete, so concurrent calls land on the
+ * same state.
  */
 export async function signInAsDemoMember(): Promise<void> {
   if (!isDemoMode()) throw new Error("Demo login is not available.");

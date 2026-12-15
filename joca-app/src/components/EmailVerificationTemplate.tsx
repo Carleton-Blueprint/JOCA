@@ -59,5 +59,3 @@ export const EmailVerificationTemplate = ({
     </Html>
   );
 };
-
-export default EmailVerificationTemplate;

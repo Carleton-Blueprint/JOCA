@@ -11,7 +11,7 @@ export const formatTime = (timeStr: string) => {
   const [h, m] = timeStr.split(":");
   let hour = Number(h);
 
-  const suffix = hour < 12 ? " a.m" : " p.m";
+  const suffix = hour < 12 ? "a.m" : "p.m";
 
   if (hour === 0) hour = 12;
   else if (hour > 12) hour -= 12;
@@ -25,11 +25,23 @@ export function parseLocalDate(date: string): Date {
   return new Date(year, month - 1, day);
 }
 
-/** Inclusive calendar-day voting window in America/Toronto (not server/browser TZ). */
-export const VOTING_TIMEZONE = "America/Toronto";
+/** Dates are Ottawa's, not the server's or the browser's. */
+const OTTAWA_TIMEZONE = "America/Toronto";
+
+/**
+ * A moment in Ottawa time. Call it on the server and pass the string down:
+ * a browser formats with its own locale and timezone, which breaks hydration.
+ */
+export function formatDateTime(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: OTTAWA_TIMEZONE,
+  }).format(date);
+}
 
 /** YYYY-MM-DD for `date` in `timeZone` (lexicographically comparable). */
-export function calendarDateInTimeZone(
+function calendarDateInTimeZone(
   date: Date,
   timeZone: string,
 ): string {
@@ -50,7 +62,7 @@ export function isWithinVotingWindow(
   votingDateEnd: string,
   now: Date = new Date(),
 ): boolean {
-  const today = calendarDateInTimeZone(now, VOTING_TIMEZONE);
+  const today = calendarDateInTimeZone(now, OTTAWA_TIMEZONE);
   const start = votingDateStart.split("T")[0];
   const end = votingDateEnd.split("T")[0];
   return today >= start && today <= end;

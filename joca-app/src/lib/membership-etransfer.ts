@@ -1,4 +1,4 @@
-export type EtransferInstructions = {
+type EtransferInstructions = {
   email: string;
   notes: string | null;
   securityQuestion: string | null;
